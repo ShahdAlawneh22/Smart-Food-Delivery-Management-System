@@ -86,6 +86,11 @@ public class LoginFrame extends JFrame {
                     "Login Successful",
                     JOptionPane.INFORMATION_MESSAGE
             );
+
+            RestaurantFrame restaurantFrame = new RestaurantFrame();
+            restaurantFrame.setVisible(true);
+            dispose();
+
         } else {
             JOptionPane.showMessageDialog(
                     this,

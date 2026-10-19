@@ -1,8 +1,6 @@
 package com.delivery.domain;
 
-/**
- * Represents a restaurant in the food delivery system.
- */
+
 public class Restaurant {
 
     private final int id;

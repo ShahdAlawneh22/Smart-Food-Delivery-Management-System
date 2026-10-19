@@ -1,1 +1,15 @@
-target/ 
+
+# Maven build files
+target/
+
+# Eclipse temporary files
+.metadata/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local secrets
+.env
+.env.*
+

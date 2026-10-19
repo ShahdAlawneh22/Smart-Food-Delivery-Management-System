@@ -17,9 +17,7 @@ import javax.swing.SwingConstants;
 import com.delivery.domain.MenuItem;
 import com.delivery.service.MenuService;
 
-/**
- * Displays the available menu items and their prices.
- */
+
 public class MenuFrame extends JFrame {
 
     private final MenuService menuService;

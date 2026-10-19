@@ -1,9 +1,7 @@
 
 package com.delivery.domain;
 
-/**
- * Represents a menu item in a restaurant.
- */
+
 public class MenuItem {
 
     private final int id;

@@ -14,20 +14,41 @@ import java.util.Objects;
  */
 public class User {
 
-    private final int id;
-    private final String username;
-    private final String password;
-    private final Role role;
 
-    /**
-     * Constructs a new User with the specified details.
-     *
-     * @param id       the unique identifier for the user
-     * @param username the username for authentication
-     * @param password the password for authentication
-     * @param role     the role of the user (CUSTOMER, MANAGER, or DRIVER)
-     * @throws IllegalArgumentException if any parameter is invalid
-     */
+/**
+ * The unique identifier of the user.
+ */
+private final int id;
+
+/**
+ * The username used to log into the system.
+ */
+private final String username;
+
+/**
+ * The user's password.
+ */
+private final String password;
+
+/**
+ * The role assigned to the user.
+ */
+private final Role role;
+
+
+/**
+ * Creates a new user with the specified information.
+ *
+ * @param id the unique identifier of the user
+ * @param username the user's login username
+ * @param password the user's password
+ * @param role the role assigned to the user
+ * @throws IllegalArgumentException if the ID is not positive,
+ *         the username or password is null or blank,
+ *         or the role is null
+ */
+
+    
     public User(int id, String username, String password, Role role) {
         if (id <= 0) {
             throw new IllegalArgumentException("ID must be positive");
@@ -48,48 +69,60 @@ public class User {
         this.role = role;
     }
 
-    /**
-     * Gets the unique identifier of the user.
-     *
-     * @return the user ID
-     */
+
+/**
+ * Returns the unique identifier of the user.
+ *
+ * @return the user's ID
+ */
+
+    
     public int getId() {
         return id;
     }
 
-    /**
-     * Gets the username of the user.
-     *
-     * @return the username
-     */
+
+/**
+ * Returns the username of the user.
+ *
+ * @return the user's username
+ */
+
     public String getUsername() {
         return username;
     }
 
-    /**
-     * Gets the password of the user.
-     *
-     * @return the password
-     */
+
+/**
+ * Returns the password of the user.
+ *
+ * @return the user's password
+ */
+
     public String getPassword() {
         return password;
     }
 
-    /**
-     * Gets the role of the user.
-     *
-     * @return the user role
-     */
+
+/**
+ * Returns the role assigned to the user.
+ *
+ * @return the user's role
+ */
+
     public Role getRole() {
         return role;
     }
 
-    /**
-     * Checks if this user is equal to another object.
-     *
-     * @param o the object to compare with
-     * @return true if the users have the same ID, false otherwise
-     */
+
+/**
+ * Compares this user with another object based on the user ID.
+ *
+ * @param o the object to compare with this user
+ * @return true if both objects are users with the same ID,
+ *         false otherwise
+ */
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -98,21 +131,27 @@ public class User {
         return id == user.id;
     }
 
-    /**
-     * Generates a hash code for this user based on ID.
-     *
-     * @return the hash code
-     */
+
+/**
+ * Generates a hash code based on the user's ID.
+ *
+ * @return the hash code of the user
+ */
+
     @Override
     public int hashCode() {
         return Objects.hash(id);
     }
 
-    /**
-     * Returns a string representation of the user.
-     *
-     * @return a string containing user details (excluding password for security)
-     */
+
+/**
+ * Returns a string representation of the user.
+ * Includes the user ID, username, and role,
+ * without displaying the password.
+ *
+ * @return a string containing the user's information
+ */
+
     @Override
     public String toString() {
         return "User{" +
