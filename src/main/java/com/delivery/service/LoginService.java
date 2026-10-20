@@ -1,25 +1,35 @@
 
 package com.delivery.service;
 
-import com.delivery.domain.Role;
+import java.sql.SQLException;
+
 import com.delivery.domain.User;
+import com.delivery.persistence.UserRepository;
 
 public class LoginService {
 
+    private final UserRepository userRepository;
+
+    public LoginService() {
+        this(new UserRepository());
+    }
+
+    public LoginService(UserRepository userRepository) {
+        this.userRepository = java.util.Objects.requireNonNull(userRepository);
+    }
+
     public User login(String username, String password) {
 
-        if (username == null || password == null) {
+        if (username == null || password == null ||
+                username.isBlank() || password.isBlank()) {
             return null;
         }
 
-        if (username.equals("customer") && password.equals("1234")) {
-            return new User(1, "customer", "1234", Role.CUSTOMER);
+        try {
+            return userRepository.authenticate(username, password);
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                    "Unable to connect to the database.", e);
         }
-
-        if (username.equals("manager") && password.equals("1234")) {
-            return new User(2, "manager", "1234", Role.MANAGER);
-        }
-
-        return null;
     }
 }

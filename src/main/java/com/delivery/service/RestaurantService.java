@@ -1,33 +1,36 @@
 
 package com.delivery.service;
 
-import java.util.ArrayList;
+import java.sql.SQLException;
 import java.util.List;
+import java.util.Objects;
 
 import com.delivery.domain.Restaurant;
+import com.delivery.persistence.RestaurantRepository;
 
 /**
- * Provides restaurant-related services.
+ * Provides restaurant-related services using PostgreSQL.
  */
 public class RestaurantService {
 
-    private final List<Restaurant> restaurants = new ArrayList<>();
+    private final RestaurantRepository restaurantRepository;
 
     public RestaurantService() {
-        restaurants.add(new Restaurant(1, "Italian Restaurant", true));
-        restaurants.add(new Restaurant(2, "Burger House", false));
-        restaurants.add(new Restaurant(3, "Pizza Place", true));
+        this(new RestaurantRepository());
+    }
+
+    public RestaurantService(RestaurantRepository restaurantRepository) {
+        this.restaurantRepository =
+                Objects.requireNonNull(restaurantRepository);
     }
 
     public List<Restaurant> getAvailableRestaurants() {
-        List<Restaurant> availableRestaurants = new ArrayList<>();
 
-        for (Restaurant restaurant : restaurants) {
-            if (restaurant.isOpen()) {
-                availableRestaurants.add(restaurant);
-            }
+        try {
+            return restaurantRepository.getAvailableRestaurants();
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                    "Unable to load restaurants from the database.", e);
         }
-
-        return availableRestaurants;
     }
 }
