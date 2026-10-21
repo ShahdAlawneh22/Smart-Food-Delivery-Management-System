@@ -8,7 +8,7 @@ public class MenuTestLauncher {
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            MenuFrame menuFrame = new MenuFrame();
+            MenuFrame menuFrame = new MenuFrame(1);
             menuFrame.setVisible(true);
         });
     }

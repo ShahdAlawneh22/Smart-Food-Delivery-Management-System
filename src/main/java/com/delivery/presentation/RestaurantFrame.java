@@ -18,12 +18,12 @@ import javax.swing.SwingConstants;
 import com.delivery.domain.Restaurant;
 import com.delivery.service.RestaurantService;
 
-
 public class RestaurantFrame extends JFrame {
 
     private final RestaurantService restaurantService;
     private final DefaultListModel<String> restaurantListModel;
     private final JList<String> restaurantList;
+    private List<Restaurant> availableRestaurants;
 
     public RestaurantFrame() {
         restaurantService = new RestaurantService();
@@ -67,8 +67,7 @@ public class RestaurantFrame extends JFrame {
     }
 
     private void loadAvailableRestaurants() {
-        List<Restaurant> availableRestaurants =
-                restaurantService.getAvailableRestaurants();
+        availableRestaurants = restaurantService.getAvailableRestaurants();
 
         restaurantListModel.clear();
 
@@ -85,9 +84,9 @@ public class RestaurantFrame extends JFrame {
     }
 
     private void openMenu() {
-        String selectedRestaurant = restaurantList.getSelectedValue();
+        int selectedIndex = restaurantList.getSelectedIndex();
 
-        if (selectedRestaurant == null) {
+        if (selectedIndex == -1) {
             JOptionPane.showMessageDialog(
                     this,
                     "Please select a restaurant."
@@ -95,7 +94,10 @@ public class RestaurantFrame extends JFrame {
             return;
         }
 
-        MenuFrame menuFrame = new MenuFrame();
+        Restaurant selectedRestaurant = availableRestaurants.get(selectedIndex);
+        int restaurantId = selectedRestaurant.getId();
+
+        MenuFrame menuFrame = new MenuFrame(restaurantId);
         menuFrame.setVisible(true);
     }
 }

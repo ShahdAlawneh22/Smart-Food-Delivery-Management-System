@@ -17,13 +17,14 @@ import javax.swing.SwingConstants;
 import com.delivery.domain.MenuItem;
 import com.delivery.service.MenuService;
 
-
 public class MenuFrame extends JFrame {
 
     private final MenuService menuService;
     private final DefaultListModel<String> menuListModel;
+    private final int restaurantId;
 
-    public MenuFrame() {
+    public MenuFrame(int restaurantId) {
+        this.restaurantId = restaurantId;
         menuService = new MenuService();
         menuListModel = new DefaultListModel<>();
 
@@ -55,7 +56,7 @@ public class MenuFrame extends JFrame {
 
     private void loadAvailableMenuItems() {
         List<MenuItem> availableItems =
-                menuService.getAvailableMenuItems();
+                menuService.getAvailableMenuItems(restaurantId);
 
         menuListModel.clear();
 

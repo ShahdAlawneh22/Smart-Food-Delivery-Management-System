@@ -8,8 +8,7 @@ import java.sql.SQLException;
 public class DatabaseConnection {
 
     private static final String URL =
-            "jdbc:postgresql://localhost:5432/smart_food_delivery";
-
+    		"jdbc:postgresql://localhost:5432/smart_food_delivery";
     public static Connection getConnection() throws SQLException {
 
         String username = System.getenv("DB_USER");
