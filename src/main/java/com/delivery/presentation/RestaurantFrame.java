@@ -16,6 +16,7 @@ import javax.swing.JScrollPane;
 import javax.swing.SwingConstants;
 
 import com.delivery.domain.Restaurant;
+import com.delivery.domain.User;
 import com.delivery.service.RestaurantService;
 
 public class RestaurantFrame extends JFrame {
@@ -23,9 +24,21 @@ public class RestaurantFrame extends JFrame {
     private final RestaurantService restaurantService;
     private final DefaultListModel<String> restaurantListModel;
     private final JList<String> restaurantList;
+
     private List<Restaurant> availableRestaurants;
 
+    // The currently logged-in user
+    private final User currentUser;
+
+    // Used by the existing test launcher
     public RestaurantFrame() {
+        this(null);
+    }
+
+    // Used after a successful login
+    public RestaurantFrame(User user) {
+        this.currentUser = user;
+
         restaurantService = new RestaurantService();
         restaurantListModel = new DefaultListModel<>();
         restaurantList = new JList<>(restaurantListModel);
@@ -54,20 +67,26 @@ public class RestaurantFrame extends JFrame {
 
         add(panel, BorderLayout.CENTER);
 
-        restaurantList.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mouseClicked(java.awt.event.MouseEvent e) {
-                if (e.getClickCount() == 2) {
-                    openMenu();
+        restaurantList.addMouseListener(
+                new java.awt.event.MouseAdapter() {
+                    @Override
+                    public void mouseClicked(
+                            java.awt.event.MouseEvent e) {
+
+                        if (e.getClickCount() == 2) {
+                            openMenu();
+                        }
+                    }
                 }
-            }
-        });
+        );
 
         loadAvailableRestaurants();
     }
 
     private void loadAvailableRestaurants() {
-        availableRestaurants = restaurantService.getAvailableRestaurants();
+
+        availableRestaurants =
+                restaurantService.getAvailableRestaurants();
 
         restaurantListModel.clear();
 
@@ -84,6 +103,7 @@ public class RestaurantFrame extends JFrame {
     }
 
     private void openMenu() {
+
         int selectedIndex = restaurantList.getSelectedIndex();
 
         if (selectedIndex == -1) {
@@ -94,10 +114,14 @@ public class RestaurantFrame extends JFrame {
             return;
         }
 
-        Restaurant selectedRestaurant = availableRestaurants.get(selectedIndex);
+        Restaurant selectedRestaurant =
+                availableRestaurants.get(selectedIndex);
+
         int restaurantId = selectedRestaurant.getId();
 
-        MenuFrame menuFrame = new MenuFrame(restaurantId);
+        // For now, keep the existing MenuFrame constructor.
+        // We will pass currentUser in the next step.
+        MenuFrame menuFrame = new MenuFrame(restaurantId, currentUser);
         menuFrame.setVisible(true);
     }
 }

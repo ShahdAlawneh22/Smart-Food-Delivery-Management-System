@@ -22,7 +22,9 @@ public class LoginFrame extends JFrame {
         setResizable(false);
 
         JPanel panel = new JPanel(new GridLayout(5, 1, 10, 10));
-        panel.setBorder(BorderFactory.createEmptyBorder(20, 30, 20, 30));
+        panel.setBorder(
+                BorderFactory.createEmptyBorder(20, 30, 20, 30)
+        );
         panel.setBackground(new Color(245, 248, 252));
 
         JLabel lblTitle = new JLabel(
@@ -34,15 +36,31 @@ public class LoginFrame extends JFrame {
         txtUsername = new JTextField();
         txtPassword = new JPasswordField();
 
-        JPanel usernamePanel = new JPanel(new BorderLayout(10, 5));
+        JPanel usernamePanel = new JPanel(
+                new BorderLayout(10, 5)
+        );
         usernamePanel.setOpaque(false);
-        usernamePanel.add(new JLabel("Username:"), BorderLayout.NORTH);
-        usernamePanel.add(txtUsername, BorderLayout.CENTER);
+        usernamePanel.add(
+                new JLabel("Username:"),
+                BorderLayout.NORTH
+        );
+        usernamePanel.add(
+                txtUsername,
+                BorderLayout.CENTER
+        );
 
-        JPanel passwordPanel = new JPanel(new BorderLayout(10, 5));
+        JPanel passwordPanel = new JPanel(
+                new BorderLayout(10, 5)
+        );
         passwordPanel.setOpaque(false);
-        passwordPanel.add(new JLabel("Password:"), BorderLayout.NORTH);
-        passwordPanel.add(txtPassword, BorderLayout.CENTER);
+        passwordPanel.add(
+                new JLabel("Password:"),
+                BorderLayout.NORTH
+        );
+        passwordPanel.add(
+                txtPassword,
+                BorderLayout.CENTER
+        );
 
         JButton btnLogin = new JButton("Login");
         JButton btnExit = new JButton("Exit");
@@ -65,7 +83,9 @@ public class LoginFrame extends JFrame {
 
     private void login() {
         String username = txtUsername.getText().trim();
-        String password = new String(txtPassword.getPassword());
+        String password = new String(
+                txtPassword.getPassword()
+        );
 
         if (username.isEmpty() || password.isEmpty()) {
             JOptionPane.showMessageDialog(
@@ -82,13 +102,20 @@ public class LoginFrame extends JFrame {
         if (user != null) {
             JOptionPane.showMessageDialog(
                     this,
-                    "Login successful! Welcome " + user.getUsername(),
+                    "Login successful! Welcome "
+                            + user.getUsername(),
                     "Login Successful",
                     JOptionPane.INFORMATION_MESSAGE
             );
 
-            RestaurantFrame restaurantFrame = new RestaurantFrame();
+            // Pass the logged-in user to RestaurantFrame
+            RestaurantFrame restaurantFrame =
+                    new RestaurantFrame(user);
+
+            // Open the restaurants window
             restaurantFrame.setVisible(true);
+
+            // Close the login window
             dispose();
 
         } else {

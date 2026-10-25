@@ -13,6 +13,7 @@ public class Order {
     private final List<OrderItem> items;
     private OrderStatus status;
 
+    // Existing constructor
     public Order(int id, int customerId, int restaurantId,
                  List<OrderItem> items) {
 
@@ -34,7 +35,10 @@ public class Order {
             );
         }
 
-        Objects.requireNonNull(items, "Order items cannot be null");
+        Objects.requireNonNull(
+                items,
+                "Order items cannot be null"
+        );
 
         if (items.isEmpty()) {
             throw new IllegalArgumentException(
@@ -43,15 +47,19 @@ public class Order {
         }
 
         for (OrderItem item : items) {
+
             if (item == null) {
                 throw new IllegalArgumentException(
                         "Order cannot contain null items"
                 );
             }
 
-            if (item.getMenuItem().getRestaurantId() != restaurantId) {
+            if (item.getMenuItem().getRestaurantId()
+                    != restaurantId) {
+
                 throw new IllegalArgumentException(
-                        "All menu items must belong to the selected restaurant"
+                        "All menu items must belong "
+                        + "to the selected restaurant"
                 );
             }
         }
@@ -61,6 +69,13 @@ public class Order {
         this.restaurantId = restaurantId;
         this.items = new ArrayList<>(items);
         this.status = OrderStatus.PENDING;
+    }
+
+    // New constructor for orders created through the GUI
+    public Order(int customerId, int restaurantId,
+                 List<OrderItem> items) {
+
+        this(1, customerId, restaurantId, items);
     }
 
     public int getId() {
@@ -84,6 +99,7 @@ public class Order {
     }
 
     public double getTotal() {
+
         double total = 0;
 
         for (OrderItem item : items) {
@@ -91,5 +107,20 @@ public class Order {
         }
 
         return total;
+    }
+
+    public boolean canCancel() {
+        return status == OrderStatus.PENDING;
+    }
+
+    public void cancel() {
+
+        if (!canCancel()) {
+            throw new IllegalStateException(
+                    "Only pending orders can be cancelled"
+            );
+        }
+
+        status = OrderStatus.CANCELLED;
     }
 }

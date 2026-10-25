@@ -9,6 +9,13 @@ import org.junit.jupiter.api.Test;
 
 class OrderTest {
 
+    private Order createValidOrder() {
+        MenuItem pizza = new MenuItem(1, 1, "Pizza", 5.00, true);
+        OrderItem item = new OrderItem(pizza, 2);
+
+        return new Order(1, 1, 1, List.of(item));
+    }
+
     @Test
     void testNewOrderStatusIsPending() {
         MenuItem pizza = new MenuItem(1, 1, "Pizza", 5.00, true);
@@ -76,5 +83,37 @@ class OrderTest {
                 IllegalArgumentException.class,
                 () -> new OrderItem(pasta, 1)
         );
+    }
+
+    @Test
+    void testPendingOrderCanBeCancelled() {
+        Order order = createValidOrder();
+
+        assertTrue(order.canCancel());
+        assertEquals(OrderStatus.PENDING, order.getStatus());
+    }
+
+    @Test
+    void testCancelChangesStatusToCancelled() {
+        Order order = createValidOrder();
+
+        order.cancel();
+
+        assertEquals(OrderStatus.CANCELLED, order.getStatus());
+        assertFalse(order.canCancel());
+    }
+
+    @Test
+    void testCancellingAlreadyCancelledOrderIsRejected() {
+        Order order = createValidOrder();
+
+        order.cancel();
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> order.cancel()
+        );
+
+        assertEquals(OrderStatus.CANCELLED, order.getStatus());
     }
 }
