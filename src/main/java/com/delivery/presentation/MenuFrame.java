@@ -18,6 +18,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
+import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 
@@ -49,12 +50,14 @@ public class MenuFrame extends JFrame {
     private List<MenuItem> availableItems;
     private final List<OrderItem> cartItems;
 
-    // Keep compatibility with existing launchers
+    // Constructor for existing test launcher
     public MenuFrame(int restaurantId) {
         this(restaurantId, null);
     }
 
+    // Constructor used after successful login
     public MenuFrame(int restaurantId, User user) {
+
         this.restaurantId = restaurantId;
         this.currentUser = user;
 
@@ -72,11 +75,12 @@ public class MenuFrame extends JFrame {
         );
 
         totalLabel = new JLabel("Total: 0.00");
+
         cartItems = new ArrayList<>();
         availableItems = new ArrayList<>();
 
         setTitle("Restaurant Menu - Place Order");
-        setSize(650, 550);
+        setSize(800, 680);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
         setResizable(false);
@@ -85,6 +89,7 @@ public class MenuFrame extends JFrame {
                 "Available Menu Items",
                 SwingConstants.CENTER
         );
+
         titleLabel.setFont(
                 new Font("Arial", Font.BOLD, 20)
         );
@@ -92,6 +97,7 @@ public class MenuFrame extends JFrame {
         menuList.setFont(
                 new Font("Arial", Font.PLAIN, 15)
         );
+
         cartList.setFont(
                 new Font("Arial", Font.PLAIN, 14)
         );
@@ -99,6 +105,7 @@ public class MenuFrame extends JFrame {
         JPanel mainPanel = new JPanel(
                 new BorderLayout(10, 10)
         );
+
         mainPanel.setBorder(
                 BorderFactory.createEmptyBorder(
                         15, 20, 15, 20
@@ -119,7 +126,8 @@ public class MenuFrame extends JFrame {
                 new FlowLayout(FlowLayout.CENTER)
         );
 
-        JButton addButton = new JButton("Add to Cart");
+        JButton addButton =
+                new JButton("Add to Cart");
 
         controlsPanel.add(new JLabel("Quantity:"));
         controlsPanel.add(quantitySpinner);
@@ -135,7 +143,9 @@ public class MenuFrame extends JFrame {
                 new BorderLayout(5, 5)
         );
 
-        JLabel cartTitle = new JLabel("Your Cart");
+        JLabel cartTitle =
+                new JLabel("Your Cart");
+
         cartTitle.setFont(
                 new Font("Arial", Font.BOLD, 16)
         );
@@ -144,6 +154,7 @@ public class MenuFrame extends JFrame {
                 cartTitle,
                 BorderLayout.NORTH
         );
+
         cartPanel.add(
                 new JScrollPane(cartList),
                 BorderLayout.CENTER
@@ -155,7 +166,6 @@ public class MenuFrame extends JFrame {
         JButton placeOrderButton =
                 new JButton("Place Order");
 
-        // New button for Sprint 2 - US2.4
         JButton cancelOrderButton =
                 new JButton("Cancel Order");
 
@@ -191,10 +201,12 @@ public class MenuFrame extends JFrame {
                 titleLabel,
                 BorderLayout.NORTH
         );
+
         mainPanel.add(
                 centerPanel,
                 BorderLayout.CENTER
         );
+
         mainPanel.add(
                 bottomPanel,
                 BorderLayout.SOUTH
@@ -202,6 +214,7 @@ public class MenuFrame extends JFrame {
 
         add(mainPanel);
 
+        // Button events
         addButton.addActionListener(
                 e -> addToCart()
         );
@@ -214,7 +227,6 @@ public class MenuFrame extends JFrame {
                 e -> placeOrder()
         );
 
-        // New cancellation action
         cancelOrderButton.addActionListener(
                 e -> cancelOrder()
         );
@@ -231,7 +243,9 @@ public class MenuFrame extends JFrame {
         loadAvailableMenuItems();
     }
 
+    // Load available menu items from PostgreSQL
     private void loadAvailableMenuItems() {
+
         try {
             availableItems =
                     menuService.getAvailableMenuItems(
@@ -241,17 +255,20 @@ public class MenuFrame extends JFrame {
             menuListModel.clear();
 
             for (MenuItem item : availableItems) {
-                menuListModel.addElement(
+
+                String menuText =
                         item.getName()
                         + " - "
                         + String.format(
                                 "%.2f",
                                 item.getPrice()
-                        )
-                );
+                        );
+
+                menuListModel.addElement(menuText);
             }
 
         } catch (IllegalStateException e) {
+
             JOptionPane.showMessageDialog(
                     this,
                     e.getMessage(),
@@ -261,15 +278,19 @@ public class MenuFrame extends JFrame {
         }
     }
 
+    // Add an item to the cart
     private void addToCart() {
+
         int selectedIndex =
                 menuList.getSelectedIndex();
 
         if (selectedIndex == -1) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Please select a menu item."
             );
+
             return;
         }
 
@@ -289,6 +310,7 @@ public class MenuFrame extends JFrame {
             refreshCart();
 
         } catch (IllegalArgumentException e) {
+
             JOptionPane.showMessageDialog(
                     this,
                     e.getMessage(),
@@ -298,15 +320,19 @@ public class MenuFrame extends JFrame {
         }
     }
 
+    // Remove an item from the cart
     private void removeFromCart() {
+
         int selectedIndex =
                 cartList.getSelectedIndex();
 
         if (selectedIndex == -1) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Please select an item from the cart."
             );
+
             return;
         }
 
@@ -314,12 +340,15 @@ public class MenuFrame extends JFrame {
         refreshCart();
     }
 
+    // Update cart display and total
     private void refreshCart() {
+
         cartListModel.clear();
 
         double total = 0;
 
         for (OrderItem item : cartItems) {
+
             String itemText =
                     item.getMenuItem().getName()
                     + " x "
@@ -339,7 +368,7 @@ public class MenuFrame extends JFrame {
         );
     }
 
-    // US2.1 - Place a Food Order
+    // US2.1 + US2.3 - Place order with delivery policies
     private void placeOrder() {
 
         if (currentUser == null
@@ -351,31 +380,84 @@ public class MenuFrame extends JFrame {
                     "Access Denied",
                     JOptionPane.WARNING_MESSAGE
             );
+
             return;
         }
 
         if (cartItems.isEmpty()) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Please add at least one item to your cart."
             );
+
             return;
         }
 
+        // Ask customer for delivery information
+        JTextField zoneField = new JTextField(20);
+        JTextField addressField = new JTextField(25);
+
+        JPanel deliveryPanel = new JPanel(
+                new GridLayout(4, 1, 5, 5)
+        );
+
+        deliveryPanel.add(
+                new JLabel("Delivery Zone (e.g. Nablus):")
+        );
+
+        deliveryPanel.add(zoneField);
+
+        deliveryPanel.add(
+                new JLabel(
+                        "Delivery Address "
+                        + "(e.g. Rafidia Street, Building 12):"
+                )
+        );
+
+        deliveryPanel.add(addressField);
+
+        int deliveryChoice =
+                JOptionPane.showConfirmDialog(
+                        this,
+                        deliveryPanel,
+                        "Delivery Information",
+                        JOptionPane.OK_CANCEL_OPTION,
+                        JOptionPane.QUESTION_MESSAGE
+                );
+
+        if (deliveryChoice != JOptionPane.OK_OPTION) {
+            return;
+        }
+
+        String deliveryZone =
+                zoneField.getText().trim();
+
+        String deliveryAddress =
+                addressField.getText().trim();
+
         try {
+            // Create the order object
             Order order = new Order(
                     currentUser.getId(),
                     restaurantId,
                     new ArrayList<>(cartItems)
             );
 
+            // Confirm total and delivery information
+            String confirmationMessage =
+                    "Confirm order?\n"
+                    + "Total: "
+                    + String.format("%.2f", order.getTotal())
+                    + "\nDelivery Zone: "
+                    + deliveryZone
+                    + "\nDelivery Address: "
+                    + deliveryAddress;
+
             int confirmation =
                     JOptionPane.showConfirmDialog(
                             this,
-                            String.format(
-                                    "Confirm order?\nTotal: %.2f",
-                                    order.getTotal()
-                            ),
+                            confirmationMessage,
                             "Confirm Order",
                             JOptionPane.YES_NO_OPTION
                     );
@@ -384,22 +466,34 @@ public class MenuFrame extends JFrame {
                 return;
             }
 
+            // US2.3 - Validate and save order
             int savedOrderId =
-                    orderService.createOrder(order);
+                    orderService.createOrder(
+                            order,
+                            deliveryZone,
+                            deliveryAddress
+                    );
 
             JOptionPane.showMessageDialog(
                     this,
                     "Order placed successfully!\n"
-                    + "Order ID: " + savedOrderId
+                    + "Order ID: "
+                    + savedOrderId
+                    + "\nStatus: PENDING"
                     + "\nTotal: "
                     + String.format(
                             "%.2f",
                             order.getTotal()
-                    ),
+                    )
+                    + "\nDelivery Zone: "
+                    + deliveryZone
+                    + "\nDelivery Address: "
+                    + deliveryAddress,
                     "Order Confirmed",
                     JOptionPane.INFORMATION_MESSAGE
             );
 
+            // Clear cart only after successful saving
             cartItems.clear();
             refreshCart();
 
@@ -409,13 +503,13 @@ public class MenuFrame extends JFrame {
             JOptionPane.showMessageDialog(
                     this,
                     e.getMessage(),
-                    "Order Error",
+                    "Order Rejected",
                     JOptionPane.ERROR_MESSAGE
             );
         }
     }
 
-    // US2.4 - Cancel an Order
+    // US2.4 - Cancel a customer's own pending order
     private void cancelOrder() {
 
         if (currentUser == null
@@ -427,6 +521,7 @@ public class MenuFrame extends JFrame {
                     "Access Denied",
                     JOptionPane.WARNING_MESSAGE
             );
+
             return;
         }
 
@@ -437,7 +532,6 @@ public class MenuFrame extends JFrame {
                 JOptionPane.QUESTION_MESSAGE
         );
 
-        // User closed or cancelled the dialog
         if (input == null) {
             return;
         }
@@ -445,12 +539,14 @@ public class MenuFrame extends JFrame {
         input = input.trim();
 
         if (input.isEmpty()) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Order ID cannot be empty.",
                     "Invalid Order ID",
                     JOptionPane.WARNING_MESSAGE
             );
+
             return;
         }
 
@@ -464,12 +560,14 @@ public class MenuFrame extends JFrame {
             }
 
         } catch (NumberFormatException e) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Please enter a valid positive Order ID.",
                     "Invalid Order ID",
                     JOptionPane.ERROR_MESSAGE
             );
+
             return;
         }
 
@@ -495,6 +593,7 @@ public class MenuFrame extends JFrame {
                     );
 
             if (cancelled) {
+
                 JOptionPane.showMessageDialog(
                         this,
                         "Order #" + orderId
@@ -505,6 +604,7 @@ public class MenuFrame extends JFrame {
                 );
 
             } else {
+
                 JOptionPane.showMessageDialog(
                         this,
                         "Unable to cancel Order #" + orderId

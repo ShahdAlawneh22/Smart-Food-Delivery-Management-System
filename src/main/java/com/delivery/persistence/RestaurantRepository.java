@@ -12,7 +12,9 @@ import com.delivery.domain.Restaurant;
 
 public class RestaurantRepository {
 
-    public List<Restaurant> getAvailableRestaurants() throws SQLException {
+    // Sprint 1 - Get available restaurants
+    public List<Restaurant> getAvailableRestaurants()
+            throws SQLException {
 
         List<Restaurant> restaurants = new ArrayList<>();
 
@@ -23,11 +25,14 @@ public class RestaurantRepository {
                 ORDER BY id
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
+        try (Connection connection =
+                    DatabaseConnection.getConnection();
+             PreparedStatement statement =
+                    connection.prepareStatement(sql);
              ResultSet result = statement.executeQuery()) {
 
             while (result.next()) {
+
                 Restaurant restaurant = new Restaurant(
                         result.getInt("id"),
                         result.getString("name"),
@@ -39,5 +44,42 @@ public class RestaurantRepository {
         }
 
         return restaurants;
+    }
+
+    // Sprint 2 - US2.3: Get delivery policy
+    public DeliveryPolicy getDeliveryPolicy(int restaurantId)
+            throws SQLException {
+
+        if (restaurantId <= 0) {
+            throw new IllegalArgumentException(
+                    "Restaurant ID must be positive"
+            );
+        }
+
+        String sql = """
+                SELECT delivery_zone, minimum_order_value
+                FROM restaurants
+                WHERE id = ? AND is_open = TRUE
+                """;
+
+        try (Connection connection =
+                    DatabaseConnection.getConnection();
+             PreparedStatement statement =
+                    connection.prepareStatement(sql)) {
+
+            statement.setInt(1, restaurantId);
+
+            try (ResultSet result = statement.executeQuery()) {
+
+                if (!result.next()) {
+                    return null;
+                }
+
+                return new DeliveryPolicy(
+                        result.getString("delivery_zone"),
+                        result.getBigDecimal("minimum_order_value")
+                );
+            }
+        }
     }
 }

@@ -12,7 +12,50 @@ import com.delivery.domain.OrderItem;
 
 public class OrderRepository {
 
+    // Legacy method - temporary compatibility only.
+    // Must not be used for new customer orders.
+    @Deprecated
     public int saveOrder(Order order) throws SQLException {
+        return insertOrder(order, null, null);
+    }
+
+    // US2.3 - Save order with delivery information
+    public int saveOrder(
+            Order order,
+            String deliveryZone,
+            String deliveryAddress) throws SQLException {
+
+        if (order == null) {
+            throw new IllegalArgumentException(
+                    "Order cannot be null"
+            );
+        }
+
+        if (deliveryZone == null
+                || deliveryZone.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Delivery zone cannot be empty"
+            );
+        }
+
+        if (deliveryAddress == null
+                || deliveryAddress.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Delivery address cannot be empty"
+            );
+        }
+
+        return insertOrder(
+                order,
+                deliveryZone.trim(),
+                deliveryAddress.trim()
+        );
+    }
+
+    private int insertOrder(
+            Order order,
+            String deliveryZone,
+            String deliveryAddress) throws SQLException {
 
         if (order == null) {
             throw new IllegalArgumentException(
@@ -22,8 +65,9 @@ public class OrderRepository {
 
         String orderSql =
                 "INSERT INTO orders "
-                + "(customer_id, restaurant_id, status, total_amount) "
-                + "VALUES (?, ?, ?, ?)";
+                + "(customer_id, restaurant_id, status, "
+                + "total_amount, delivery_zone, delivery_address) "
+                + "VALUES (?, ?, ?, ?, ?, ?)";
 
         String itemSql =
                 "INSERT INTO order_items "
@@ -54,6 +98,12 @@ public class OrderRepository {
                     );
                     orderStatement.setDouble(
                             4, order.getTotal()
+                    );
+                    orderStatement.setString(
+                            5, deliveryZone
+                    );
+                    orderStatement.setString(
+                            6, deliveryAddress
                     );
 
                     orderStatement.executeUpdate();
@@ -111,7 +161,9 @@ public class OrderRepository {
         }
     }
 
-    // Existing method - kept for backward compatibility
+    // Legacy cancellation method.
+    // Does not verify ownership - remove after tests migrate.
+    @Deprecated
     public boolean cancelOrder(int orderId)
             throws SQLException {
 
@@ -133,15 +185,14 @@ public class OrderRepository {
 
             statement.setInt(1, orderId);
 
-            int updatedRows = statement.executeUpdate();
-
-            return updatedRows == 1;
+            return statement.executeUpdate() == 1;
         }
     }
 
-    // New method - verifies order ownership
-    public boolean cancelOrder(int orderId, int customerId)
-            throws SQLException {
+    // US2.4 - Cancel only the customer's own pending order
+    public boolean cancelOrder(
+            int orderId,
+            int customerId) throws SQLException {
 
         if (orderId <= 0) {
             throw new IllegalArgumentException(
@@ -170,9 +221,7 @@ public class OrderRepository {
             statement.setInt(1, orderId);
             statement.setInt(2, customerId);
 
-            int updatedRows = statement.executeUpdate();
-
-            return updatedRows == 1;
+            return statement.executeUpdate() == 1;
         }
     }
 }
