@@ -12,12 +12,7 @@ import com.delivery.domain.OrderItem;
 
 public class OrderRepository {
 
-    // Legacy method - temporary compatibility only.
-    // Must not be used for new customer orders.
-    @Deprecated
-    public int saveOrder(Order order) throws SQLException {
-        return insertOrder(order, null, null);
-    }
+    
 
     // US2.3 - Save order with delivery information
     public int saveOrder(
@@ -161,33 +156,7 @@ public class OrderRepository {
         }
     }
 
-    // Legacy cancellation method.
-    // Does not verify ownership - remove after tests migrate.
-    @Deprecated
-    public boolean cancelOrder(int orderId)
-            throws SQLException {
-
-        if (orderId <= 0) {
-            throw new IllegalArgumentException(
-                    "Order ID must be positive"
-            );
-        }
-
-        String sql =
-                "UPDATE orders "
-                + "SET status = 'CANCELLED' "
-                + "WHERE id = ? AND status = 'PENDING'";
-
-        try (Connection connection =
-                DatabaseConnection.getConnection();
-             PreparedStatement statement =
-                connection.prepareStatement(sql)) {
-
-            statement.setInt(1, orderId);
-
-            return statement.executeUpdate() == 1;
-        }
-    }
+    
 
     // US2.4 - Cancel only the customer's own pending order
     public boolean cancelOrder(

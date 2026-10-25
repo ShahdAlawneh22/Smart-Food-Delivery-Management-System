@@ -20,31 +20,46 @@ class OrderRepositoryIntegrationTest {
     private final OrderRepository repository =
             new OrderRepository();
 
+    private static final String DELIVERY_ADDRESS =
+            "Rafidia Street, Building 12";
+
     private int findCustomerId() throws SQLException {
+
+        String sql =
+                "SELECT id FROM users WHERE username = ?";
+
         try (Connection con = DatabaseConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(
-                     "SELECT id FROM users WHERE username = ?")) {
+             PreparedStatement ps = con.prepareStatement(sql)) {
 
             ps.setString(1, "customer");
 
             try (ResultSet rs = ps.executeQuery()) {
                 assertTrue(rs.next(), "Test customer is missing");
-                return rs.getInt(1);
+                return rs.getInt("id");
             }
         }
     }
 
     private MenuItem findAvailableMenuItem() throws SQLException {
+
         String sql =
-                "SELECT id, restaurant_id, name, price, is_available "
-                + "FROM menu_items WHERE is_available = TRUE "
-                + "ORDER BY id LIMIT 1";
+                "SELECT m.id, m.restaurant_id, m.name, "
+                + "m.price, m.is_available "
+                + "FROM menu_items m "
+                + "JOIN restaurants r ON r.id = m.restaurant_id "
+                + "WHERE m.is_available = TRUE "
+                + "AND r.is_open = TRUE "
+                + "AND r.delivery_zone IS NOT NULL "
+                + "ORDER BY m.id LIMIT 1";
 
         try (Connection con = DatabaseConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
 
-            assertTrue(rs.next(), "No available menu item found");
+            assertTrue(
+                    rs.next(),
+                    "No available item with delivery policy found"
+            );
 
             return new MenuItem(
                     rs.getInt("id"),
@@ -56,8 +71,35 @@ class OrderRepositoryIntegrationTest {
         }
     }
 
+    private String findDeliveryZone(int restaurantId)
+            throws SQLException {
+
+        String sql =
+                "SELECT delivery_zone FROM restaurants "
+                + "WHERE id = ?";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, restaurantId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                assertTrue(rs.next(), "Restaurant not found");
+
+                String zone = rs.getString("delivery_zone");
+
+                assertNotNull(zone, "Delivery zone is missing");
+                assertFalse(zone.isBlank());
+
+                return zone;
+            }
+        }
+    }
+
     private Order createValidOrder() throws SQLException {
+
         MenuItem menuItem = findAvailableMenuItem();
+
         OrderItem item = new OrderItem(menuItem, 2);
 
         return new Order(
@@ -68,10 +110,23 @@ class OrderRepositoryIntegrationTest {
         );
     }
 
+    // Save using delivery information instead of legacy method
+    private int saveTestOrder(Order order) throws SQLException {
+
+        return repository.saveOrder(
+                order,
+                findDeliveryZone(order.getRestaurantId()),
+                DELIVERY_ADDRESS
+        );
+    }
+
     private int countOrderItems(int orderId) throws SQLException {
+
+        String sql =
+                "SELECT COUNT(*) FROM order_items WHERE order_id = ?";
+
         try (Connection con = DatabaseConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(
-                     "SELECT COUNT(*) FROM order_items WHERE order_id = ?")) {
+             PreparedStatement ps = con.prepareStatement(sql)) {
 
             ps.setInt(1, orderId);
 
@@ -83,6 +138,7 @@ class OrderRepositoryIntegrationTest {
     }
 
     private long countOrders() throws SQLException {
+
         String sql = "SELECT COUNT(*) FROM orders";
 
         try (Connection con = DatabaseConnection.getConnection();
@@ -95,7 +151,9 @@ class OrderRepositoryIntegrationTest {
     }
 
     private String findOrderStatus(int orderId) throws SQLException {
-        String sql = "SELECT status FROM orders WHERE id = ?";
+
+        String sql =
+                "SELECT status FROM orders WHERE id = ?";
 
         try (Connection con = DatabaseConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -112,36 +170,43 @@ class OrderRepositoryIntegrationTest {
     private void updateOrderStatus(int orderId, String status)
             throws SQLException {
 
-        String sql = "UPDATE orders SET status = ? WHERE id = ?";
+        String sql =
+                "UPDATE orders SET status = ? WHERE id = ?";
 
         try (Connection con = DatabaseConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
 
             ps.setString(1, status);
             ps.setInt(2, orderId);
+
             assertEquals(1, ps.executeUpdate());
         }
     }
 
     private void deleteTestOrder(int orderId) throws SQLException {
+
+        String sql = "DELETE FROM orders WHERE id = ?";
+
         try (Connection con = DatabaseConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(
-                     "DELETE FROM orders WHERE id = ?")) {
+             PreparedStatement ps = con.prepareStatement(sql)) {
 
             ps.setInt(1, orderId);
             ps.executeUpdate();
         }
     }
 
-    // Existing integration tests
+    // ==============================================
+    // US2.1 - Save Orders and Transaction Tests
+    // ==============================================
 
     @Test
     void testSaveOrderAndItsItems() throws SQLException {
+
         Order order = createValidOrder();
         int savedOrderId = 0;
 
         try {
-            savedOrderId = repository.saveOrder(order);
+            savedOrderId = saveTestOrder(order);
 
             assertTrue(savedOrderId > 0);
             assertEquals(1, countOrderItems(savedOrderId));
@@ -156,9 +221,14 @@ class OrderRepositoryIntegrationTest {
 
     @Test
     void testNullOrderIsRejected() {
+
         assertThrows(
                 IllegalArgumentException.class,
-                () -> repository.saveOrder(null)
+                () -> repository.saveOrder(
+                        null,
+                        "Nablus",
+                        DELIVERY_ADDRESS
+                )
         );
     }
 
@@ -169,10 +239,11 @@ class OrderRepositoryIntegrationTest {
         int customerId = findCustomerId();
         MenuItem existingItem = findAvailableMenuItem();
 
-        int invalidMenuItemId;
-
         String invalidIdSql =
-                "SELECT COALESCE(MAX(id), 0) + 1 FROM menu_items";
+                "SELECT COALESCE(MAX(id), 0) + 1 "
+                + "FROM menu_items";
+
+        int invalidMenuItemId;
 
         try (Connection con = DatabaseConnection.getConnection();
              PreparedStatement ps =
@@ -204,7 +275,7 @@ class OrderRepositoryIntegrationTest {
 
         assertThrows(
                 SQLException.class,
-                () -> repository.saveOrder(order)
+                () -> saveTestOrder(order)
         );
 
         long ordersAfter = countOrders();
@@ -216,16 +287,25 @@ class OrderRepositoryIntegrationTest {
         );
     }
 
+    // ==============================================
+    // US2.4 - Order Cancellation
+    // ==============================================
+
     @Test
     void testCancelPendingOrder() throws SQLException {
+
+        Order order = createValidOrder();
         int orderId = 0;
 
         try {
-            orderId = repository.saveOrder(createValidOrder());
+            orderId = saveTestOrder(order);
 
             assertEquals("PENDING", findOrderStatus(orderId));
 
-            boolean cancelled = repository.cancelOrder(orderId);
+            boolean cancelled = repository.cancelOrder(
+                    orderId,
+                    order.getCustomerId()
+            );
 
             assertTrue(cancelled);
             assertEquals("CANCELLED", findOrderStatus(orderId));
@@ -241,13 +321,21 @@ class OrderRepositoryIntegrationTest {
     void testCannotCancelAlreadyCancelledOrder()
             throws SQLException {
 
+        Order order = createValidOrder();
         int orderId = 0;
 
         try {
-            orderId = repository.saveOrder(createValidOrder());
+            orderId = saveTestOrder(order);
 
-            assertTrue(repository.cancelOrder(orderId));
-            assertFalse(repository.cancelOrder(orderId));
+            assertTrue(repository.cancelOrder(
+                    orderId,
+                    order.getCustomerId()
+            ));
+
+            assertFalse(repository.cancelOrder(
+                    orderId,
+                    order.getCustomerId()
+            ));
 
             assertEquals("CANCELLED", findOrderStatus(orderId));
 
@@ -260,14 +348,20 @@ class OrderRepositoryIntegrationTest {
 
     @Test
     void testCannotCancelPreparingOrder() throws SQLException {
+
+        Order order = createValidOrder();
         int orderId = 0;
 
         try {
-            orderId = repository.saveOrder(createValidOrder());
+            orderId = saveTestOrder(order);
 
             updateOrderStatus(orderId, "PREPARING");
 
-            assertFalse(repository.cancelOrder(orderId));
+            assertFalse(repository.cancelOrder(
+                    orderId,
+                    order.getCustomerId()
+            ));
+
             assertEquals("PREPARING", findOrderStatus(orderId));
 
         } finally {
@@ -282,27 +376,33 @@ class OrderRepositoryIntegrationTest {
             throws SQLException {
 
         assertFalse(
-                repository.cancelOrder(Integer.MAX_VALUE)
+                repository.cancelOrder(
+                        Integer.MAX_VALUE,
+                        findCustomerId()
+                )
         );
     }
 
-    // New tests: customer-specific cancellation
+    // ==============================================
+    // Customer Ownership Tests
+    // ==============================================
 
     @Test
     void testCustomerCanCancelOwnPendingOrder()
             throws SQLException {
 
+        Order order = createValidOrder();
         int orderId = 0;
 
         try {
-            Order order = createValidOrder();
+            orderId = saveTestOrder(order);
+
             int customerId = order.getCustomerId();
 
-            orderId = repository.saveOrder(order);
-
-            assertTrue(
-                    repository.cancelOrder(orderId, customerId)
-            );
+            assertTrue(repository.cancelOrder(
+                    orderId,
+                    customerId
+            ));
 
             assertEquals(
                     "CANCELLED",
@@ -320,20 +420,22 @@ class OrderRepositoryIntegrationTest {
     void testAnotherCustomerCannotCancelOrder()
             throws SQLException {
 
+        Order order = createValidOrder();
         int orderId = 0;
 
         try {
-            Order order = createValidOrder();
+            orderId = saveTestOrder(order);
+
             int ownerId = order.getCustomerId();
 
-            orderId = repository.saveOrder(order);
-
-            // Use a different positive customer ID.
             int anotherCustomerId =
-                    ownerId == Integer.MAX_VALUE ? 1 : ownerId + 1;
+                    ownerId == Integer.MAX_VALUE
+                            ? 1
+                            : ownerId + 1;
 
             boolean cancelled = repository.cancelOrder(
-                    orderId, anotherCustomerId
+                    orderId,
+                    anotherCustomerId
             );
 
             assertFalse(cancelled);
@@ -350,18 +452,18 @@ class OrderRepositoryIntegrationTest {
     void testCustomerCannotCancelPreparingOrder()
             throws SQLException {
 
+        Order order = createValidOrder();
         int orderId = 0;
 
         try {
-            Order order = createValidOrder();
-            int customerId = order.getCustomerId();
+            orderId = saveTestOrder(order);
 
-            orderId = repository.saveOrder(order);
             updateOrderStatus(orderId, "PREPARING");
 
-            assertFalse(
-                    repository.cancelOrder(orderId, customerId)
-            );
+            assertFalse(repository.cancelOrder(
+                    orderId,
+                    order.getCustomerId()
+            ));
 
             assertEquals(
                     "PREPARING",
@@ -379,21 +481,23 @@ class OrderRepositoryIntegrationTest {
     void testCustomerCannotCancelTwice()
             throws SQLException {
 
+        Order order = createValidOrder();
         int orderId = 0;
 
         try {
-            Order order = createValidOrder();
+            orderId = saveTestOrder(order);
+
             int customerId = order.getCustomerId();
 
-            orderId = repository.saveOrder(order);
+            assertTrue(repository.cancelOrder(
+                    orderId,
+                    customerId
+            ));
 
-            assertTrue(
-                    repository.cancelOrder(orderId, customerId)
-            );
-
-            assertFalse(
-                    repository.cancelOrder(orderId, customerId)
-            );
+            assertFalse(repository.cancelOrder(
+                    orderId,
+                    customerId
+            ));
 
             assertEquals(
                     "CANCELLED",

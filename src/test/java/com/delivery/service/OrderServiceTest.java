@@ -19,52 +19,70 @@ import com.delivery.persistence.RestaurantRepository;
 
 class OrderServiceTest {
 
+    private static final String ZONE = "Nablus";
+    private static final String ADDRESS =
+            "Rafidia Street, Building 12";
+
     private final OrderRepository repository =
             mock(OrderRepository.class);
 
+    private final RestaurantRepository restaurantRepository =
+            mock(RestaurantRepository.class);
+
     private final OrderService service =
-            new OrderService(repository);
+            new OrderService(repository, restaurantRepository);
 
-    // Helper: Create a valid order
     private Order createValidOrder() {
-
         MenuItem menuItem = new MenuItem(
                 1, 1, "Pizza", 5.00, true
         );
 
-        OrderItem item = new OrderItem(menuItem, 2);
-
         return new Order(
-                1, 1, 1, List.of(item)
+                1, 1, 1,
+                List.of(new OrderItem(menuItem, 2))
         );
     }
 
-    // Helper: Create a valid delivery policy
     private DeliveryPolicy createValidPolicy() {
-
         return new DeliveryPolicy(
-                "Nablus",
+                ZONE,
                 new BigDecimal("10.00")
         );
     }
 
-    // ------------------------------------------
+    private void mockValidRestaurantPolicy()
+            throws SQLException {
+        when(restaurantRepository.getDeliveryPolicy(1))
+                .thenReturn(createValidPolicy());
+    }
+
+    // ==========================================
     // US2.1 - Place a Food Order
-    // ------------------------------------------
+    // ==========================================
 
     @Test
     void testCreateOrderSuccessfully()
             throws SQLException {
 
         Order order = createValidOrder();
+        mockValidRestaurantPolicy();
 
-        when(repository.saveOrder(order))
-                .thenReturn(10);
+        when(repository.saveOrder(
+                order, ZONE, ADDRESS
+        )).thenReturn(10);
 
-        int orderId = service.createOrder(order);
+        int orderId = service.createOrder(
+                order, ZONE, ADDRESS
+        );
 
         assertEquals(10, orderId);
-        verify(repository).saveOrder(order);
+
+        verify(restaurantRepository)
+                .getDeliveryPolicy(1);
+
+        verify(repository).saveOrder(
+                order, ZONE, ADDRESS
+        );
     }
 
     @Test
@@ -73,10 +91,13 @@ class OrderServiceTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> service.createOrder(null)
+                () -> service.createOrder(
+                        null, ZONE, ADDRESS
+                )
         );
 
-        verify(repository, never()).saveOrder(any());
+        verifyNoInteractions(repository);
+        verifyNoInteractions(restaurantRepository);
     }
 
     @Test
@@ -90,11 +111,13 @@ class OrderServiceTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> service.createOrder(emptyOrder)
+                () -> service.createOrder(
+                        emptyOrder, ZONE, ADDRESS
+                )
         );
 
-        verify(repository, never())
-                .saveOrder(any());
+        verifyNoInteractions(repository);
+        verifyNoInteractions(restaurantRepository);
     }
 
     @Test
@@ -102,15 +125,17 @@ class OrderServiceTest {
             throws SQLException {
 
         Order order = createValidOrder();
+        mockValidRestaurantPolicy();
 
-        when(repository.saveOrder(order))
-                .thenThrow(
-                        new SQLException("Database error")
-                );
+        when(repository.saveOrder(
+                order, ZONE, ADDRESS
+        )).thenThrow(new SQLException("Database error"));
 
         IllegalStateException exception = assertThrows(
                 IllegalStateException.class,
-                () -> service.createOrder(order)
+                () -> service.createOrder(
+                        order, ZONE, ADDRESS
+                )
         );
 
         assertInstanceOf(
@@ -118,7 +143,9 @@ class OrderServiceTest {
                 exception.getCause()
         );
 
-        verify(repository).saveOrder(order);
+        verify(repository).saveOrder(
+                order, ZONE, ADDRESS
+        );
     }
 
     @Test
@@ -126,29 +153,43 @@ class OrderServiceTest {
 
         assertThrows(
                 NullPointerException.class,
-                () -> new OrderService(null)
+                () -> new OrderService(
+                        null, restaurantRepository
+                )
+        );
+
+        assertThrows(
+                NullPointerException.class,
+                () -> new OrderService(
+                        repository, null
+                )
         );
     }
 
-    // ------------------------------------------
-    // US2.4 - Existing Cancellation Tests
-    // ------------------------------------------
+    // ==========================================
+    // US2.4 - Cancellation Tests
+    // ==========================================
 
     @Test
     void testCancelOrderSuccessfully()
             throws SQLException {
 
         int orderId = 10;
+        int customerId = 1;
 
-        when(repository.cancelOrder(orderId))
-                .thenReturn(true);
+        when(repository.cancelOrder(
+                orderId, customerId
+        )).thenReturn(true);
 
-        boolean result =
-                service.cancelOrder(orderId);
+        boolean result = service.cancelOrder(
+                orderId, customerId
+        );
 
         assertTrue(result);
 
-        verify(repository).cancelOrder(orderId);
+        verify(repository).cancelOrder(
+                orderId, customerId
+        );
     }
 
     @Test
@@ -156,16 +197,21 @@ class OrderServiceTest {
             throws SQLException {
 
         int orderId = 20;
+        int customerId = 1;
 
-        when(repository.cancelOrder(orderId))
-                .thenReturn(false);
+        when(repository.cancelOrder(
+                orderId, customerId
+        )).thenReturn(false);
 
-        boolean result =
-                service.cancelOrder(orderId);
+        boolean result = service.cancelOrder(
+                orderId, customerId
+        );
 
         assertFalse(result);
 
-        verify(repository).cancelOrder(orderId);
+        verify(repository).cancelOrder(
+                orderId, customerId
+        );
     }
 
     @Test
@@ -174,16 +220,15 @@ class OrderServiceTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> service.cancelOrder(0)
+                () -> service.cancelOrder(0, 1)
         );
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> service.cancelOrder(-1)
+                () -> service.cancelOrder(-1, 1)
         );
 
-        verify(repository, never())
-                .cancelOrder(anyInt());
+        verifyNoInteractions(repository);
     }
 
     @Test
@@ -191,15 +236,17 @@ class OrderServiceTest {
             throws SQLException {
 
         int orderId = 30;
+        int customerId = 1;
 
-        when(repository.cancelOrder(orderId))
-                .thenThrow(
-                        new SQLException("Database error")
-                );
+        when(repository.cancelOrder(
+                orderId, customerId
+        )).thenThrow(new SQLException("Database error"));
 
         IllegalStateException exception = assertThrows(
                 IllegalStateException.class,
-                () -> service.cancelOrder(orderId)
+                () -> service.cancelOrder(
+                        orderId, customerId
+                )
         );
 
         assertInstanceOf(
@@ -207,12 +254,14 @@ class OrderServiceTest {
                 exception.getCause()
         );
 
-        verify(repository).cancelOrder(orderId);
+        verify(repository).cancelOrder(
+                orderId, customerId
+        );
     }
 
-    // ------------------------------------------
+    // ==========================================
     // US2.4 - Customer-Specific Cancellation
-    // ------------------------------------------
+    // ==========================================
 
     @Test
     void testCustomerCanCancelOwnPendingOrder()
@@ -222,22 +271,18 @@ class OrderServiceTest {
         int customerId = 1;
 
         when(repository.cancelOrder(
-                orderId, customerId))
-                .thenReturn(true);
+                orderId, customerId
+        )).thenReturn(true);
 
-        boolean result =
-                service.cancelOrder(
-                        orderId, customerId
-                );
-
-        assertTrue(result);
+        assertTrue(service.cancelOrder(
+                orderId, customerId
+        ));
 
         verify(repository).cancelOrder(
                 orderId, customerId
         );
 
-        verify(repository, never())
-                .cancelOrder(anyInt());
+        
     }
 
     @Test
@@ -248,15 +293,12 @@ class OrderServiceTest {
         int customerId = 2;
 
         when(repository.cancelOrder(
-                orderId, customerId))
-                .thenReturn(false);
+                orderId, customerId
+        )).thenReturn(false);
 
-        boolean result =
-                service.cancelOrder(
-                        orderId, customerId
-                );
-
-        assertFalse(result);
+        assertFalse(service.cancelOrder(
+                orderId, customerId
+        ));
 
         verify(repository).cancelOrder(
                 orderId, customerId
@@ -277,8 +319,7 @@ class OrderServiceTest {
                 () -> service.cancelOrder(-1, 1)
         );
 
-        verify(repository, never())
-                .cancelOrder(anyInt(), anyInt());
+        verifyNoInteractions(repository);
     }
 
     @Test
@@ -295,8 +336,7 @@ class OrderServiceTest {
                 () -> service.cancelOrder(10, -1)
         );
 
-        verify(repository, never())
-                .cancelOrder(anyInt(), anyInt());
+        verifyNoInteractions(repository);
     }
 
     @Test
@@ -307,10 +347,8 @@ class OrderServiceTest {
         int customerId = 1;
 
         when(repository.cancelOrder(
-                orderId, customerId))
-                .thenThrow(
-                        new SQLException("Database error")
-                );
+                orderId, customerId
+        )).thenThrow(new SQLException("Database error"));
 
         IllegalStateException exception = assertThrows(
                 IllegalStateException.class,
@@ -329,23 +367,19 @@ class OrderServiceTest {
         );
     }
 
-    // ------------------------------------------
-    // US2.3 - Delivery Policy Validation Tests
-    // ------------------------------------------
+    // ==========================================
+    // US2.3 - Delivery Policy Validation
+    // ==========================================
 
     @Test
     void testValidDeliveryPolicyAccepted() {
 
-        Order order = createValidOrder();
-        DeliveryPolicy policy =
-                createValidPolicy();
-
         assertDoesNotThrow(
                 () -> service.validateDeliveryPolicy(
-                        order,
-                        "Nablus",
-                        "Rafidia Street, Building 12",
-                        policy
+                        createValidOrder(),
+                        ZONE,
+                        ADDRESS,
+                        createValidPolicy()
                 )
         );
     }
@@ -358,7 +392,7 @@ class OrderServiceTest {
                 () -> service.validateDeliveryPolicy(
                         createValidOrder(),
                         "Ramallah",
-                        "Main Street, Building 15",
+                        ADDRESS,
                         createValidPolicy()
                 )
         );
@@ -371,19 +405,17 @@ class OrderServiceTest {
                 1, 1, "Pizza", 5.00, true
         );
 
-        Order order = new Order(
+        Order smallOrder = new Order(
                 1, 1, 1,
-                List.of(
-                        new OrderItem(menuItem, 1)
-                )
+                List.of(new OrderItem(menuItem, 1))
         );
 
         assertThrows(
                 IllegalArgumentException.class,
                 () -> service.validateDeliveryPolicy(
-                        order,
-                        "Nablus",
-                        "Rafidia Street, Building 12",
+                        smallOrder,
+                        ZONE,
+                        ADDRESS,
                         createValidPolicy()
                 )
         );
@@ -395,8 +427,8 @@ class OrderServiceTest {
         assertDoesNotThrow(
                 () -> service.validateDeliveryPolicy(
                         createValidOrder(),
-                        "Nablus",
-                        "Rafidia Street, Building 12",
+                        ZONE,
+                        ADDRESS,
                         createValidPolicy()
                 )
         );
@@ -409,7 +441,7 @@ class OrderServiceTest {
                 IllegalArgumentException.class,
                 () -> service.validateDeliveryPolicy(
                         createValidOrder(),
-                        "Nablus",
+                        ZONE,
                         "",
                         createValidPolicy()
                 )
@@ -423,7 +455,7 @@ class OrderServiceTest {
                 IllegalArgumentException.class,
                 () -> service.validateDeliveryPolicy(
                         createValidOrder(),
-                        "Nablus",
+                        ZONE,
                         "Main Street",
                         createValidPolicy()
                 )
@@ -438,7 +470,7 @@ class OrderServiceTest {
                 () -> service.validateDeliveryPolicy(
                         createValidOrder(),
                         "",
-                        "Rafidia Street, Building 12",
+                        ADDRESS,
                         createValidPolicy()
                 )
         );
@@ -451,8 +483,8 @@ class OrderServiceTest {
                 IllegalArgumentException.class,
                 () -> service.validateDeliveryPolicy(
                         null,
-                        "Nablus",
-                        "Rafidia Street, Building 12",
+                        ZONE,
+                        ADDRESS,
                         createValidPolicy()
                 )
         );
@@ -461,115 +493,67 @@ class OrderServiceTest {
                 IllegalArgumentException.class,
                 () -> service.validateDeliveryPolicy(
                         createValidOrder(),
-                        "Nablus",
-                        "Rafidia Street, Building 12",
+                        ZONE,
+                        ADDRESS,
                         null
                 )
         );
     }
 
-    // ------------------------------------------
-    // US2.3 - Create Order With Delivery Tests
-    // ------------------------------------------
+    // ==========================================
+    // US2.3 - Create Order With Delivery
+    // ==========================================
 
     @Test
     void testCreateOrderWithValidDeliveryDetails()
             throws SQLException {
 
-        OrderRepository orderRepo =
-                mock(OrderRepository.class);
-
-        RestaurantRepository restaurantRepo =
-                mock(RestaurantRepository.class);
-
-        OrderService testedService =
-                new OrderService(
-                        orderRepo, restaurantRepo
-                );
-
         Order order = createValidOrder();
+        mockValidRestaurantPolicy();
 
-        when(restaurantRepo.getDeliveryPolicy(1))
-                .thenReturn(createValidPolicy());
-
-        when(orderRepo.saveOrder(
-                eq(order),
-                eq("Nablus"),
-                eq("Rafidia Street, Building 12")
+        when(repository.saveOrder(
+                order, ZONE, ADDRESS
         )).thenReturn(55);
 
-        int savedId = testedService.createOrder(
-                order,
-                "Nablus",
-                "Rafidia Street, Building 12"
+        int savedId = service.createOrder(
+                order, ZONE, ADDRESS
         );
 
         assertEquals(55, savedId);
 
-        verify(restaurantRepo)
+        verify(restaurantRepository)
                 .getDeliveryPolicy(1);
 
-        verify(orderRepo).saveOrder(
-                order,
-                "Nablus",
-                "Rafidia Street, Building 12"
+        verify(repository).saveOrder(
+                order, ZONE, ADDRESS
         );
 
-        verify(orderRepo, never())
-                .saveOrder(any(Order.class));
+        
     }
 
     @Test
     void testCreateOrderOutsideZoneNotSaved()
             throws SQLException {
 
-        RestaurantRepository restaurantRepo =
-                mock(RestaurantRepository.class);
-
-        OrderRepository orderRepo =
-                mock(OrderRepository.class);
-
-        OrderService testedService =
-                new OrderService(
-                        orderRepo, restaurantRepo
-                );
-
-        when(restaurantRepo.getDeliveryPolicy(1))
-                .thenReturn(createValidPolicy());
+        mockValidRestaurantPolicy();
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> testedService.createOrder(
+                () -> service.createOrder(
                         createValidOrder(),
                         "Ramallah",
-                        "Main Street, Building 15"
+                        ADDRESS
                 )
         );
 
-        verify(orderRepo, never()).saveOrder(
-                any(Order.class),
-                anyString(),
-                anyString()
-        );
+        verifyNoInteractions(repository);
     }
 
     @Test
     void testCreateOrderBelowMinimumNotSaved()
             throws SQLException {
 
-        RestaurantRepository restaurantRepo =
-                mock(RestaurantRepository.class);
-
-        OrderRepository orderRepo =
-                mock(OrderRepository.class);
-
-        OrderService testedService =
-                new OrderService(
-                        orderRepo, restaurantRepo
-                );
-
-        when(restaurantRepo.getDeliveryPolicy(1))
-                .thenReturn(createValidPolicy());
+        mockValidRestaurantPolicy();
 
         MenuItem menuItem = new MenuItem(
                 1, 1, "Pizza", 5.00, true
@@ -577,121 +561,71 @@ class OrderServiceTest {
 
         Order smallOrder = new Order(
                 1, 1, 1,
-                List.of(
-                        new OrderItem(menuItem, 1)
-                )
+                List.of(new OrderItem(menuItem, 1))
         );
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> testedService.createOrder(
+                () -> service.createOrder(
                         smallOrder,
-                        "Nablus",
-                        "Rafidia Street, Building 12"
+                        ZONE,
+                        ADDRESS
                 )
         );
 
-        verify(orderRepo, never()).saveOrder(
-                any(Order.class),
-                anyString(),
-                anyString()
-        );
+        verifyNoInteractions(repository);
     }
 
     @Test
     void testCreateOrderInvalidAddressNotSaved()
             throws SQLException {
 
-        RestaurantRepository restaurantRepo =
-                mock(RestaurantRepository.class);
-
-        OrderRepository orderRepo =
-                mock(OrderRepository.class);
-
-        OrderService testedService =
-                new OrderService(
-                        orderRepo, restaurantRepo
-                );
-
-        when(restaurantRepo.getDeliveryPolicy(1))
-                .thenReturn(createValidPolicy());
+        mockValidRestaurantPolicy();
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> testedService.createOrder(
+                () -> service.createOrder(
                         createValidOrder(),
-                        "Nablus",
+                        ZONE,
                         "Street"
                 )
         );
 
-        verify(orderRepo, never()).saveOrder(
-                any(Order.class),
-                anyString(),
-                anyString()
-        );
+        verifyNoInteractions(repository);
     }
 
     @Test
     void testCreateOrderClosedRestaurantNotSaved()
             throws SQLException {
 
-        RestaurantRepository restaurantRepo =
-                mock(RestaurantRepository.class);
-
-        OrderRepository orderRepo =
-                mock(OrderRepository.class);
-
-        OrderService testedService =
-                new OrderService(
-                        orderRepo, restaurantRepo
-                );
-
-        when(restaurantRepo.getDeliveryPolicy(1))
+        when(restaurantRepository.getDeliveryPolicy(1))
                 .thenReturn(null);
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> testedService.createOrder(
+                () -> service.createOrder(
                         createValidOrder(),
-                        "Nablus",
-                        "Rafidia Street, Building 12"
+                        ZONE,
+                        ADDRESS
                 )
         );
 
-        verify(orderRepo, never()).saveOrder(
-                any(Order.class),
-                anyString(),
-                anyString()
-        );
+        verifyNoInteractions(repository);
     }
 
     @Test
     void testCreateOrderDeliveryDatabaseFailure()
             throws SQLException {
 
-        RestaurantRepository restaurantRepo =
-                mock(RestaurantRepository.class);
-
-        OrderRepository orderRepo =
-                mock(OrderRepository.class);
-
-        OrderService testedService =
-                new OrderService(
-                        orderRepo, restaurantRepo
-                );
-
-        when(restaurantRepo.getDeliveryPolicy(1))
-                .thenThrow(
-                        new SQLException("Database error")
-                );
+        when(restaurantRepository.getDeliveryPolicy(1))
+                .thenThrow(new SQLException("Database error"));
 
         IllegalStateException exception = assertThrows(
                 IllegalStateException.class,
-                () -> testedService.createOrder(
+                () -> service.createOrder(
                         createValidOrder(),
-                        "Nablus",
-                        "Rafidia Street, Building 12"
+                        ZONE,
+                        ADDRESS
                 )
         );
 
@@ -700,10 +634,6 @@ class OrderServiceTest {
                 exception.getCause()
         );
 
-        verify(orderRepo, never()).saveOrder(
-                any(Order.class),
-                anyString(),
-                anyString()
-        );
+        verifyNoInteractions(repository);
     }
 }

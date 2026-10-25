@@ -50,50 +50,10 @@ public class OrderService {
     }
 
     // Legacy order creation - temporary compatibility
-    @Deprecated
-    public int createOrder(Order order) {
-
-        if (order == null) {
-            throw new IllegalArgumentException(
-                    "Order cannot be null"
-            );
-        }
-
-        if (order.getItems().isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Order must contain at least one item"
-            );
-        }
-
-        try {
-            return orderRepository.saveOrder(order);
-
-        } catch (SQLException e) {
-            throw new IllegalStateException(
-                    "Unable to save order to database", e
-            );
-        }
-    }
+ 
 
     // Legacy cancellation - temporary compatibility
-    @Deprecated
-    public boolean cancelOrder(int orderId) {
-
-        if (orderId <= 0) {
-            throw new IllegalArgumentException(
-                    "Order ID must be positive"
-            );
-        }
-
-        try {
-            return orderRepository.cancelOrder(orderId);
-
-        } catch (SQLException e) {
-            throw new IllegalStateException(
-                    "Unable to cancel order in database", e
-            );
-        }
-    }
+   
 
     // US2.4 - Cancel only a customer's own pending order
     public boolean cancelOrder(int orderId, int customerId) {
