@@ -193,4 +193,87 @@ public class OrderRepository {
             return statement.executeUpdate() == 1;
         }
     }
+ // US3.1 - Assign an available driver to an order
+    public boolean assignDriver(int orderId, int driverId)
+            throws SQLException {
+
+        if (orderId <= 0 || driverId <= 0) {
+            throw new IllegalArgumentException(
+                    "Order ID and Driver ID must be positive");
+        }
+
+        String lockOrderSql =
+                "SELECT id FROM orders "
+                + "WHERE id = ? "
+                + "AND driver_id IS NULL "
+                + "AND status IN ('PENDING', 'PREPARING', 'READY') "
+                + "FOR UPDATE";
+
+        String updateDriverSql =
+                "UPDATE drivers SET status = 'BUSY' "
+                + "WHERE id = ? AND status = 'AVAILABLE'";
+
+        String updateOrderSql =
+                "UPDATE orders SET driver_id = ? "
+                + "WHERE id = ? AND driver_id IS NULL";
+
+        try (Connection connection =
+                DatabaseConnection.getConnection()) {
+
+            connection.setAutoCommit(false);
+
+            try {
+                // Lock and verify the order first
+                try (PreparedStatement statement =
+                        connection.prepareStatement(lockOrderSql)) {
+
+                    statement.setInt(1, orderId);
+
+                    try (ResultSet result = statement.executeQuery()) {
+                        if (!result.next()) {
+                            connection.rollback();
+                            return false;
+                        }
+                    }
+                }
+
+                // Assign only an available driver
+                try (PreparedStatement statement =
+                        connection.prepareStatement(updateDriverSql)) {
+
+                    statement.setInt(1, driverId);
+
+                    if (statement.executeUpdate() != 1) {
+                        connection.rollback();
+                        return false;
+                    }
+                }
+
+                // Record the driver in the order
+                try (PreparedStatement statement =
+                        connection.prepareStatement(updateOrderSql)) {
+
+                    statement.setInt(1, driverId);
+                    statement.setInt(2, orderId);
+
+                    if (statement.executeUpdate() != 1) {
+                        connection.rollback();
+                        return false;
+                    }
+                }
+
+                connection.commit();
+                return true;
+
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+
+                throw e;
+            }
+        }
+    }
 }

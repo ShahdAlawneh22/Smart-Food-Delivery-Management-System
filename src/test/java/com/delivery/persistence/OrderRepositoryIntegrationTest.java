@@ -3,6 +3,7 @@ package com.delivery.persistence;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -14,6 +15,14 @@ import org.junit.jupiter.api.Test;
 import com.delivery.domain.MenuItem;
 import com.delivery.domain.Order;
 import com.delivery.domain.OrderItem;
+import com.delivery.service.DriverAssignmentService;
+import com.delivery.service.NearestDriverStrategy;
+import static org.mockito.Mockito.*;
+
+import com.delivery.domain.Driver;
+import com.delivery.domain.DriverStatus;
+import com.delivery.persistence.DriverRepository;
+import com.delivery.service.FastestDriverStrategy;
 
 class OrderRepositoryIntegrationTest {
 
@@ -535,4 +544,506 @@ class OrderRepositoryIntegrationTest {
                 () -> repository.cancelOrder(1, -1)
         );
     }
+ // ==============================================
+ // US3.1 - Driver Assignment Integration Test
+ // ==============================================
+
+ @Test
+ void testAssignAvailableDriverToOrder() throws SQLException {
+
+     Order order = createValidOrder();
+
+     int orderId = 0;
+     int driverId = 0;
+
+     try {
+         // Create a separate test driver
+         String insertDriverSql =
+                 "INSERT INTO drivers "
+                 + "(name, status, distance_km, estimated_arrival_minutes) "
+                 + "VALUES ('Test Driver', 'AVAILABLE', 2.0, 5) "
+                 + "RETURNING id";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps =
+                      con.prepareStatement(insertDriverSql);
+              ResultSet rs = ps.executeQuery()) {
+
+             assertTrue(rs.next());
+             driverId = rs.getInt("id");
+         }
+
+         // Create a separate test order
+         orderId = saveTestOrder(order);
+
+         // Assign driver to order
+         boolean assigned = repository.assignDriver(orderId, driverId);
+
+         assertTrue(assigned);
+
+         // Check driver status and order assignment
+         String sql =
+                 "SELECT o.driver_id, d.status "
+                 + "FROM orders o "
+                 + "JOIN drivers d ON o.driver_id = d.id "
+                 + "WHERE o.id = ?";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(sql)) {
+
+             ps.setInt(1, orderId);
+
+             try (ResultSet rs = ps.executeQuery()) {
+
+                 assertTrue(rs.next());
+
+                 assertEquals(driverId, rs.getInt("driver_id"));
+                 assertEquals("BUSY", rs.getString("status"));
+             }
+         }
+
+     } finally {
+
+         // Delete test order first because it references the driver
+         if (orderId > 0) {
+             deleteTestOrder(orderId);
+         }
+
+         // Delete the temporary driver
+         if (driverId > 0) {
+             try (Connection con = DatabaseConnection.getConnection();
+                  PreparedStatement ps = con.prepareStatement(
+                          "DELETE FROM drivers WHERE id = ?")) {
+
+                 ps.setInt(1, driverId);
+                 ps.executeUpdate();
+             }
+         }
+     }
+ }
+ 
+ @Test
+ void testBusyDriverCannotBeAssignedToOrder()
+         throws SQLException {
+
+     Order order = createValidOrder();
+
+     int orderId = 0;
+     int driverId = 0;
+
+     try {
+         String insertSql =
+                 "INSERT INTO drivers "
+                 + "(name, status, distance_km, estimated_arrival_minutes) "
+                 + "VALUES ('Busy Test Driver', 'BUSY', 1.0, 4) "
+                 + "RETURNING id";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(insertSql);
+              ResultSet rs = ps.executeQuery()) {
+
+             assertTrue(rs.next());
+             driverId = rs.getInt("id");
+         }
+
+         orderId = saveTestOrder(order);
+
+         // A busy driver must not be assigned
+         boolean assigned = repository.assignDriver(orderId, driverId);
+
+         assertFalse(assigned);
+
+         // The order must remain without a driver
+         String checkSql =
+                 "SELECT driver_id FROM orders WHERE id = ?";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(checkSql)) {
+
+             ps.setInt(1, orderId);
+
+             try (ResultSet rs = ps.executeQuery()) {
+                 assertTrue(rs.next());
+                 assertNull(rs.getObject("driver_id"));
+             }
+         }
+
+         // The driver's status must remain BUSY
+         String statusSql =
+                 "SELECT status FROM drivers WHERE id = ?";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(statusSql)) {
+
+             ps.setInt(1, driverId);
+
+             try (ResultSet rs = ps.executeQuery()) {
+                 assertTrue(rs.next());
+                 assertEquals("BUSY", rs.getString("status"));
+             }
+         }
+
+     } finally {
+
+         // Delete the temporary order first
+         if (orderId > 0) {
+             deleteTestOrder(orderId);
+         }
+
+         // Delete the temporary driver
+         if (driverId > 0) {
+             try (Connection con = DatabaseConnection.getConnection();
+                  PreparedStatement ps = con.prepareStatement(
+                          "DELETE FROM drivers WHERE id = ?")) {
+
+                 ps.setInt(1, driverId);
+                 ps.executeUpdate();
+             }
+         }
+     }
+ }
+ 
+ @Test
+ void testCannotAssignTwoDriversToSameOrder() throws SQLException {
+
+     Order order = createValidOrder();
+
+     int orderId = 0;
+     int firstDriverId = 0;
+     int secondDriverId = 0;
+
+     try {
+         String insertSql =
+                 "INSERT INTO drivers "
+                 + "(name, status, distance_km, estimated_arrival_minutes) "
+                 + "VALUES (?, 'AVAILABLE', 2.0, 5) RETURNING id";
+
+         // Create two temporary available drivers
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(insertSql)) {
+
+             ps.setString(1, "First Test Driver");
+
+             try (ResultSet rs = ps.executeQuery()) {
+                 assertTrue(rs.next());
+                 firstDriverId = rs.getInt(1);
+             }
+
+             ps.setString(1, "Second Test Driver");
+
+             try (ResultSet rs = ps.executeQuery()) {
+                 assertTrue(rs.next());
+                 secondDriverId = rs.getInt(1);
+             }
+         }
+
+         orderId = saveTestOrder(order);
+
+         // First assignment succeeds
+         assertTrue(repository.assignDriver(orderId, firstDriverId));
+
+         // Second assignment must be rejected
+         assertFalse(repository.assignDriver(orderId, secondDriverId));
+
+         String checkOrderSql =
+                 "SELECT driver_id FROM orders WHERE id = ?";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(checkOrderSql)) {
+
+             ps.setInt(1, orderId);
+
+             try (ResultSet rs = ps.executeQuery()) {
+                 assertTrue(rs.next());
+                 assertEquals(firstDriverId, rs.getInt("driver_id"));
+             }
+         }
+
+         String checkDriverSql =
+                 "SELECT status FROM drivers WHERE id = ?";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(checkDriverSql)) {
+
+             ps.setInt(1, secondDriverId);
+
+             try (ResultSet rs = ps.executeQuery()) {
+                 assertTrue(rs.next());
+                 assertEquals("AVAILABLE", rs.getString("status"));
+             }
+         }
+
+     } finally {
+
+         if (orderId > 0) {
+             deleteTestOrder(orderId);
+         }
+
+         String deleteSql = "DELETE FROM drivers WHERE id = ?";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(deleteSql)) {
+
+             if (firstDriverId > 0) {
+                 ps.setInt(1, firstDriverId);
+                 ps.executeUpdate();
+             }
+
+             if (secondDriverId > 0) {
+                 ps.setInt(1, secondDriverId);
+                 ps.executeUpdate();
+             }
+         }
+     }
+ }
+ 
+ @Test
+ void testCannotAssignSameDriverToTwoOrders()
+         throws SQLException {
+
+     Order order = createValidOrder();
+
+     int firstOrderId = 0;
+     int secondOrderId = 0;
+     int driverId = 0;
+
+     try {
+         String insertDriverSql =
+                 "INSERT INTO drivers "
+                 + "(name, status, distance_km, estimated_arrival_minutes) "
+                 + "VALUES ('Shared Test Driver', 'AVAILABLE', 2.0, 5) "
+                 + "RETURNING id";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(insertDriverSql);
+              ResultSet rs = ps.executeQuery()) {
+
+             assertTrue(rs.next());
+             driverId = rs.getInt("id");
+         }
+
+         firstOrderId = saveTestOrder(order);
+         secondOrderId = saveTestOrder(order);
+
+         // Assign the driver to the first order
+         assertTrue(repository.assignDriver(firstOrderId, driverId));
+
+         // The same driver cannot be assigned to another order
+         assertFalse(repository.assignDriver(secondOrderId, driverId));
+
+         String checkOrdersSql =
+                 "SELECT id, driver_id FROM orders "
+                 + "WHERE id IN (?, ?)";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(checkOrdersSql)) {
+
+             ps.setInt(1, firstOrderId);
+             ps.setInt(2, secondOrderId);
+
+             try (ResultSet rs = ps.executeQuery()) {
+
+                 int checkedOrders = 0;
+
+                 while (rs.next()) {
+                     checkedOrders++;
+
+                     if (rs.getInt("id") == firstOrderId) {
+                         assertEquals(driverId, rs.getInt("driver_id"));
+                     } else {
+                         assertNull(rs.getObject("driver_id"));
+                     }
+                 }
+
+                 assertEquals(2, checkedOrders);
+             }
+         }
+
+         String checkDriverSql =
+                 "SELECT status FROM drivers WHERE id = ?";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(checkDriverSql)) {
+
+             ps.setInt(1, driverId);
+
+             try (ResultSet rs = ps.executeQuery()) {
+                 assertTrue(rs.next());
+                 assertEquals("BUSY", rs.getString("status"));
+             }
+         }
+
+     } finally {
+
+         // Delete orders before deleting their driver
+         if (firstOrderId > 0) {
+             deleteTestOrder(firstOrderId);
+         }
+
+         if (secondOrderId > 0) {
+             deleteTestOrder(secondOrderId);
+         }
+
+         if (driverId > 0) {
+             try (Connection con = DatabaseConnection.getConnection();
+                  PreparedStatement ps = con.prepareStatement(
+                          "DELETE FROM drivers WHERE id = ?")) {
+
+                 ps.setInt(1, driverId);
+                 ps.executeUpdate();
+             }
+         }
+     }
+ }
+ 
+ @Test
+ void testNearestStrategyAssignsDriverInDatabase()
+         throws SQLException {
+
+     Order order = createValidOrder();
+     int orderId = 0;
+     int driverId = 0;
+
+     try {
+         String insertSql =
+                 "INSERT INTO drivers "
+                 + "(name, status, distance_km, estimated_arrival_minutes) "
+                 + "VALUES ('Nearest Integration Driver', "
+                 + "'AVAILABLE', 0.1, 2) RETURNING id";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(insertSql);
+              ResultSet rs = ps.executeQuery()) {
+
+             assertTrue(rs.next());
+             driverId = rs.getInt(1);
+         }
+
+         orderId = saveTestOrder(order);
+
+         DriverAssignmentService service =
+                 new DriverAssignmentService();
+
+         int selectedId = service.assignDriver(
+                 orderId, new NearestDriverStrategy());
+
+         assertEquals(driverId, selectedId);
+
+         String checkSql =
+                 "SELECT o.driver_id, d.status "
+                 + "FROM orders o "
+                 + "JOIN drivers d ON o.driver_id = d.id "
+                 + "WHERE o.id = ?";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(checkSql)) {
+
+             ps.setInt(1, orderId);
+
+             try (ResultSet rs = ps.executeQuery()) {
+                 assertTrue(rs.next());
+                 assertEquals(driverId, rs.getInt("driver_id"));
+                 assertEquals("BUSY", rs.getString("status"));
+             }
+         }
+
+     } finally {
+
+         if (orderId > 0) {
+             deleteTestOrder(orderId);
+         }
+
+         if (driverId > 0) {
+             try (Connection con = DatabaseConnection.getConnection();
+                  PreparedStatement ps = con.prepareStatement(
+                          "DELETE FROM drivers WHERE id = ?")) {
+
+                 ps.setInt(1, driverId);
+                 ps.executeUpdate();
+             }
+         }
+     }
+ }
+ 
+ @Test
+ void testFastestStrategyAssignsDriverInDatabase()
+         throws SQLException {
+
+     Order order = createValidOrder();
+     int orderId = 0;
+     int driverId = 0;
+
+     try {
+         String insertSql =
+                 "INSERT INTO drivers "
+                 + "(name, status, distance_km, estimated_arrival_minutes) "
+                 + "VALUES ('Fastest Integration Driver', "
+                 + "'AVAILABLE', 3.0, 1) RETURNING id";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(insertSql);
+              ResultSet rs = ps.executeQuery()) {
+
+             assertTrue(rs.next());
+             driverId = rs.getInt(1);
+         }
+
+         orderId = saveTestOrder(order);
+
+         DriverRepository driverRepo = mock(DriverRepository.class);
+
+         when(driverRepo.findAvailableDrivers()).thenReturn(
+                 List.of(
+                     new Driver(driverId, "Fastest Integration Driver",
+                             DriverStatus.AVAILABLE, 3.0, 1),
+                     new Driver(999, "Slower Driver",
+                             DriverStatus.AVAILABLE, 1.0, 15)
+                 )
+         );
+
+         DriverAssignmentService service =
+                 new DriverAssignmentService(driverRepo, repository);
+
+         int selectedId = service.assignDriver(
+                 orderId, new FastestDriverStrategy());
+
+         assertEquals(driverId, selectedId);
+
+         String checkSql =
+                 "SELECT o.driver_id, d.status "
+                 + "FROM orders o "
+                 + "JOIN drivers d ON o.driver_id = d.id "
+                 + "WHERE o.id = ?";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(checkSql)) {
+
+             ps.setInt(1, orderId);
+
+             try (ResultSet rs = ps.executeQuery()) {
+                 assertTrue(rs.next());
+                 assertEquals(driverId, rs.getInt("driver_id"));
+                 assertEquals("BUSY", rs.getString("status"));
+             }
+         }
+
+     } finally {
+
+         if (orderId > 0) {
+             deleteTestOrder(orderId);
+         }
+
+         if (driverId > 0) {
+             try (Connection con = DatabaseConnection.getConnection();
+                  PreparedStatement ps = con.prepareStatement(
+                          "DELETE FROM drivers WHERE id = ?")) {
+
+                 ps.setInt(1, driverId);
+                 ps.executeUpdate();
+             }
+         }
+     }
+ }
+ 
+ 
 }
