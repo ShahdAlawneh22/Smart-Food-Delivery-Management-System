@@ -10,9 +10,27 @@ import java.util.List;
 
 import com.delivery.domain.Restaurant;
 
+/**
+ * Provides the restaurant repository component of the Smart Food Delivery Management System.
+    
+ */
 public class RestaurantRepository {
 
+    /**
+     * Creates a RestaurantRepository instance.
+     
+     */
+    public RestaurantRepository() {
+    }
+
+
     // Sprint 1 - Get available restaurants
+    /**
+     * Returns the available restaurants.
+     *
+     * @return the result of this operation
+     * @throws SQLException if a database operation fails
+     */
     public List<Restaurant> getAvailableRestaurants()
             throws SQLException {
 
@@ -47,6 +65,13 @@ public class RestaurantRepository {
     }
 
     // Sprint 2 - US2.3: Get delivery policy
+    /**
+     * Returns the delivery policy.
+     *
+     * @param restaurantId the restaurant id value
+     * @return the result of this operation
+     * @throws SQLException if a database operation fails
+     */
     public DeliveryPolicy getDeliveryPolicy(int restaurantId)
             throws SQLException {
 

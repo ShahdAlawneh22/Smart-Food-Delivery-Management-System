@@ -7,7 +7,23 @@ import java.util.Optional;
 
 import com.delivery.domain.Driver;
 
+/**
+ * Provides the nearest driver strategy component of the Smart Food Delivery Management System.
+ */
 public class NearestDriverStrategy implements DriverSelectionStrategy {
+
+    /**
+     * Creates a NearestDriverStrategy instance.
+     */
+    public NearestDriverStrategy() {
+    }
+    /**
+     * Performs the select driver operation.
+     *
+     * @param drivers the drivers value
+     * @return the result of this operation
+     */
+
 
     @Override
     public Optional<Driver> selectDriver(List<Driver> drivers) {

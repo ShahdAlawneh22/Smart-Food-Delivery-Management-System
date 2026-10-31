@@ -52,4 +52,27 @@ class UserRepositoryIntegrationTest {
 
         assertNull(user);
     }
+    
+    @Test
+    void testFindEmailByUserId() throws SQLException {
+
+        UserRepository repository = new UserRepository();
+
+        // Customer 1 has an email registered
+        String email = repository.findEmailByUserId(1);
+
+        assertNotNull(email);
+        assertFalse(email.isBlank());
+        assertTrue(email.contains("@"));
+
+        // Customer 2 has no email registered
+        assertNull(repository.findEmailByUserId(3));
+
+        // Manager is not a customer
+        assertNull(repository.findEmailByUserId(2));
+
+        // Invalid user ID
+        assertThrows(IllegalArgumentException.class,
+                () -> repository.findEmailByUserId(0));
+    }
 }

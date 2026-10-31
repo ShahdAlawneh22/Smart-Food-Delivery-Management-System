@@ -217,6 +217,7 @@ CREATE TABLE public.users (
     username character varying(50) NOT NULL,
     password_hash text NOT NULL,
     role character varying(20) NOT NULL,
+    email character varying(255),
     CONSTRAINT users_role_check CHECK (((role)::text = ANY (ARRAY[('CUSTOMER'::character varying)::text, ('MANAGER'::character varying)::text, ('DRIVER'::character varying)::text])))
 );
 

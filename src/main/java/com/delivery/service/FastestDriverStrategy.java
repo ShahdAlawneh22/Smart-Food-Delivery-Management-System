@@ -7,7 +7,23 @@ import java.util.Optional;
 
 import com.delivery.domain.Driver;
 
+/**
+ * Provides the fastest driver strategy component of the Smart Food Delivery Management System.
+ */
 public class FastestDriverStrategy implements DriverSelectionStrategy {
+
+    /**
+     * Creates a FastestDriverStrategy instance.
+     */
+    public FastestDriverStrategy() {
+    }
+    /**
+     * Performs the select driver operation.
+     *
+     * @param drivers the drivers value
+     * @return the result of this operation
+     */
+
 
     @Override
     public Optional<Driver> selectDriver(List<Driver> drivers) {

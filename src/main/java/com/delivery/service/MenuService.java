@@ -9,18 +9,35 @@ import java.util.Objects;
 import com.delivery.domain.MenuItem;
 import com.delivery.persistence.MenuRepository;
 
+/**
+ * Provides the menu service component of the Smart Food Delivery Management System.
+ */
 public class MenuService {
 
     private final MenuRepository menuRepository;
 
+    /**
+     * Creates a menu service instance.
+     */
     public MenuService() {
         this(new MenuRepository());
     }
 
+    /**
+     * Creates a menu service instance.
+     *
+     * @param menuRepository the menu repository value
+     */
     public MenuService(MenuRepository menuRepository) {
         this.menuRepository = Objects.requireNonNull(menuRepository);
     }
 
+    /**
+     * Returns the available menu items.
+     *
+     * @param restaurantId the restaurant id value
+     * @return the result of this operation
+     */
     public List<MenuItem> getAvailableMenuItems(int restaurantId) {
         if (restaurantId <= 0) {
             throw new IllegalArgumentException("Restaurant ID must be positive");
@@ -34,6 +51,11 @@ public class MenuService {
             );
         }
     }
+    /**
+     * Returns the available menu items.
+     *
+     * @return the result of this operation
+     */
 
     @Deprecated
     public List<MenuItem> getAvailableMenuItems() {

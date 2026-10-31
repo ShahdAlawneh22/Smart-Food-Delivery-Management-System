@@ -5,6 +5,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * Provides the order component of the Smart Food Delivery Management System.
+ */
 public class Order {
 
     private final int id;
@@ -14,6 +17,14 @@ public class Order {
     private OrderStatus status;
 
     // Existing constructor
+    /**
+     * Creates a order instance.
+     *
+     * @param id the id value
+     * @param customerId the customer id value
+     * @param restaurantId the restaurant id value
+     * @param items the items value
+     */
     public Order(int id, int customerId, int restaurantId,
                  List<OrderItem> items) {
 
@@ -72,32 +83,69 @@ public class Order {
     }
 
     // New constructor for orders created through the GUI
+    /**
+     * Creates a order instance.
+     *
+     * @param customerId the customer id value
+     * @param restaurantId the restaurant id value
+     * @param items the items value
+     */
     public Order(int customerId, int restaurantId,
                  List<OrderItem> items) {
 
         this(1, customerId, restaurantId, items);
     }
 
+    /**
+     * Returns the id.
+     *
+     * @return the result of this operation
+     */
     public int getId() {
         return id;
     }
 
+    /**
+     * Returns the customer id.
+     *
+     * @return the result of this operation
+     */
     public int getCustomerId() {
         return customerId;
     }
 
+    /**
+     * Returns the restaurant id.
+     *
+     * @return the result of this operation
+     */
     public int getRestaurantId() {
         return restaurantId;
     }
 
+    /**
+     * Returns the items.
+     *
+     * @return the result of this operation
+     */
     public List<OrderItem> getItems() {
         return List.copyOf(items);
     }
 
+    /**
+     * Returns the status.
+     *
+     * @return the result of this operation
+     */
     public OrderStatus getStatus() {
         return status;
     }
 
+    /**
+     * Returns the total.
+     *
+     * @return the result of this operation
+     */
     public double getTotal() {
 
         double total = 0;
@@ -109,10 +157,18 @@ public class Order {
         return total;
     }
 
+    /**
+     * Checks whether the operation can cancel.
+     *
+     * @return the result of this operation
+     */
     public boolean canCancel() {
         return status == OrderStatus.PENDING;
     }
 
+    /**
+     * Checks whether the operation can cel.
+     */
     public void cancel() {
 
         if (!canCancel()) {

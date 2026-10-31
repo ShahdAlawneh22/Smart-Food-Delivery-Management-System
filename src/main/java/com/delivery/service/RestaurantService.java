@@ -15,15 +15,28 @@ public class RestaurantService {
 
     private final RestaurantRepository restaurantRepository;
 
+    /**
+     * Creates a restaurant service instance.
+     */
     public RestaurantService() {
         this(new RestaurantRepository());
     }
 
+    /**
+     * Creates a restaurant service instance.
+     *
+     * @param restaurantRepository the restaurant repository value
+     */
     public RestaurantService(RestaurantRepository restaurantRepository) {
         this.restaurantRepository =
                 Objects.requireNonNull(restaurantRepository);
     }
 
+    /**
+     * Returns the available restaurants.
+     *
+     * @return the result of this operation
+     */
     public List<Restaurant> getAvailableRestaurants() {
 
         try {

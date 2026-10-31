@@ -10,52 +10,96 @@ import com.delivery.persistence.DeliveryPolicy;
 import com.delivery.persistence.OrderRepository;
 import com.delivery.persistence.RestaurantRepository;
 
+/**
+ * Provides the order service component of the Smart Food Delivery Management System.
+ */
 public class OrderService {
 
     private final OrderRepository orderRepository;
     private final RestaurantRepository restaurantRepository;
+    private final OrderEventPublisher eventPublisher;
 
     // Default constructor - used by GUI
+    /**
+     * Creates a order service instance.
+     */
     public OrderService() {
         this(
                 new OrderRepository(),
-                new RestaurantRepository()
+                new RestaurantRepository(),
+                new OrderEventPublisher()
         );
     }
 
     // Constructor for compatibility with existing code
+    /**
+     * Creates a order service instance.
+     *
+     * @param orderRepository the order repository value
+     */
     public OrderService(OrderRepository orderRepository) {
         this(
                 orderRepository,
-                new RestaurantRepository()
+                new RestaurantRepository(),
+                new OrderEventPublisher()
         );
     }
 
-    // Constructor for Mockito unit tests
+    // Constructor for compatibility with existing Mockito tests
+    /**
+     * Creates a order service instance.
+     *
+     * @param orderRepository the order repository value
+     * @param restaurantRepository the restaurant repository value
+     */
     public OrderService(
             OrderRepository orderRepository,
             RestaurantRepository restaurantRepository) {
 
-        this.orderRepository =
-                Objects.requireNonNull(
-                        orderRepository,
-                        "OrderRepository cannot be null"
-                );
-
-        this.restaurantRepository =
-                Objects.requireNonNull(
-                        restaurantRepository,
-                        "RestaurantRepository cannot be null"
-                );
+        this(
+                orderRepository,
+                restaurantRepository,
+                new OrderEventPublisher()
+        );
     }
 
-    // Legacy order creation - temporary compatibility
- 
+    // Constructor for Observer Pattern
+    /**
+     * Creates a order service instance.
+     *
+     * @param orderRepository the order repository value
+     * @param restaurantRepository the restaurant repository value
+     * @param eventPublisher the event publisher value
+     */
+    public OrderService(
+            OrderRepository orderRepository,
+            RestaurantRepository restaurantRepository,
+            OrderEventPublisher eventPublisher) {
 
-    // Legacy cancellation - temporary compatibility
-   
+        this.orderRepository = Objects.requireNonNull(
+                orderRepository,
+                "OrderRepository cannot be null"
+        );
+
+        this.restaurantRepository = Objects.requireNonNull(
+                restaurantRepository,
+                "RestaurantRepository cannot be null"
+        );
+
+        this.eventPublisher = Objects.requireNonNull(
+                eventPublisher,
+                "OrderEventPublisher cannot be null"
+        );
+    }
 
     // US2.4 - Cancel only a customer's own pending order
+    /**
+     * Checks whether the operation can cel order.
+     *
+     * @param orderId the order id value
+     * @param customerId the customer id value
+     * @return the result of this operation
+     */
     public boolean cancelOrder(int orderId, int customerId) {
 
         if (orderId <= 0) {
@@ -71,9 +115,15 @@ public class OrderService {
         }
 
         try {
-            return orderRepository.cancelOrder(
+            boolean cancelled = orderRepository.cancelOrder(
                     orderId, customerId
             );
+
+            if (cancelled) {
+                publishSafely(orderId, customerId, "CANCELLED");
+            }
+
+            return cancelled;
 
         } catch (SQLException e) {
             throw new IllegalStateException(
@@ -83,6 +133,14 @@ public class OrderService {
     }
 
     // US2.3 - Validate delivery policies
+    /**
+     * Performs the validate delivery policy operation.
+     *
+     * @param order the order value
+     * @param deliveryZone the delivery zone value
+     * @param deliveryAddress the delivery address value
+     * @param policy the policy value
+     */
     public void validateDeliveryPolicy(
             Order order,
             String deliveryZone,
@@ -101,7 +159,6 @@ public class OrderService {
             );
         }
 
-        // Validate delivery zone
         if (deliveryZone == null
                 || deliveryZone.trim().isEmpty()) {
 
@@ -118,7 +175,6 @@ public class OrderService {
             );
         }
 
-        // Validate delivery address
         if (deliveryAddress == null
                 || deliveryAddress.trim().isEmpty()) {
 
@@ -149,7 +205,6 @@ public class OrderService {
             );
         }
 
-        // Validate minimum order value
         BigDecimal total = BigDecimal.valueOf(
                 order.getTotal()
         );
@@ -164,6 +219,14 @@ public class OrderService {
     }
 
     // US2.3 - Create order with delivery validation
+    /**
+     * Creates order.
+     *
+     * @param order the order value
+     * @param deliveryZone the delivery zone value
+     * @param deliveryAddress the delivery address value
+     * @return the result of this operation
+     */
     public int createOrder(
             Order order,
             String deliveryZone,
@@ -182,13 +245,11 @@ public class OrderService {
         }
 
         try {
-            // Read restaurant policy from database
             DeliveryPolicy policy =
                     restaurantRepository.getDeliveryPolicy(
                             order.getRestaurantId()
                     );
 
-            // Validate delivery zone, address and total
             validateDeliveryPolicy(
                     order,
                     deliveryZone,
@@ -196,16 +257,46 @@ public class OrderService {
                     policy
             );
 
-            // Save only after successful validation
-            return orderRepository.saveOrder(
+            int savedOrderId = orderRepository.saveOrder(
                     order,
                     deliveryZone.trim(),
                     deliveryAddress.trim()
             );
 
+            if (savedOrderId > 0) {
+                publishSafely(
+                        savedOrderId,
+                        order.getCustomerId(),
+                        "ORDER_PLACED"
+                );
+            }
+
+            return savedOrderId;
+
         } catch (SQLException e) {
             throw new IllegalStateException(
                     "Unable to create order in database", e
+            );
+        }
+    }
+
+    // Notification failures must not undo a saved order
+    private void publishSafely(
+            int orderId,
+            int customerId,
+            String eventType) {
+
+        try {
+            eventPublisher.publishEvent(
+                    orderId,
+                    customerId,
+                    eventType
+            );
+
+        } catch (RuntimeException e) {
+            System.err.println(
+                    "Order notification failed: "
+                    + e.getMessage()
             );
         }
     }

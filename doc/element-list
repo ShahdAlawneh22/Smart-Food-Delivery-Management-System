@@ -1,1 +1,5 @@
+com.delivery
 com.delivery.domain
+com.delivery.persistence
+com.delivery.presentation
+com.delivery.service

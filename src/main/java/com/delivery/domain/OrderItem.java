@@ -1,11 +1,20 @@
 
 package com.delivery.domain;
 
+/**
+ * Provides the order item component of the Smart Food Delivery Management System.
+ */
 public class OrderItem {
 
     private final MenuItem menuItem;
     private final int quantity;
 
+    /**
+     * Creates a order item instance.
+     *
+     * @param menuItem the menu item value
+     * @param quantity the quantity value
+     */
     public OrderItem(MenuItem menuItem, int quantity) {
 
         if (menuItem == null) {
@@ -30,14 +39,29 @@ public class OrderItem {
         this.quantity = quantity;
     }
 
+    /**
+     * Returns the menu item.
+     *
+     * @return the result of this operation
+     */
     public MenuItem getMenuItem() {
         return menuItem;
     }
 
+    /**
+     * Returns the quantity.
+     *
+     * @return the result of this operation
+     */
     public int getQuantity() {
         return quantity;
     }
 
+    /**
+     * Returns the subtotal.
+     *
+     * @return the result of this operation
+     */
     public double getSubtotal() {
         return menuItem.getPrice() * quantity;
     }

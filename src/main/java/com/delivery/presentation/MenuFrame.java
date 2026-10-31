@@ -7,6 +7,7 @@ import java.awt.Font;
 import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
@@ -27,42 +28,100 @@ import com.delivery.domain.Order;
 import com.delivery.domain.OrderItem;
 import com.delivery.domain.Role;
 import com.delivery.domain.User;
+
+import com.delivery.persistence.OrderRepository;
+import com.delivery.persistence.RestaurantRepository;
+
 import com.delivery.service.MenuService;
+import com.delivery.service.NotificationConfiguration;
 import com.delivery.service.OrderService;
 
+/**
+ * Provides the menu frame component of the Smart Food Delivery Management System.
+ */
 public class MenuFrame extends JFrame {
 
+    /** Holds the menu Service used by this frame. */
     private final MenuService menuService;
+    /** Holds the order Service used by this frame. */
     private final OrderService orderService;
 
+    /** Holds the restaurant Id used by this frame. */
     private final int restaurantId;
+    /** Holds the current User used by this frame. */
     private final User currentUser;
 
+    /** Holds the menu List Model used by this frame. */
     private final DefaultListModel<String> menuListModel;
+    /** Holds the cart List Model used by this frame. */
     private final DefaultListModel<String> cartListModel;
 
+    /** Holds the menu List used by this frame. */
     private final JList<String> menuList;
+    /** Holds the cart List used by this frame. */
     private final JList<String> cartList;
 
+    /** Holds the quantity Spinner used by this frame. */
     private final JSpinner quantitySpinner;
+    /** Holds the total Label used by this frame. */
     private final JLabel totalLabel;
 
+    /** Holds the available Items used by this frame. */
     private List<MenuItem> availableItems;
+    /** Holds the cart Items used by this frame. */
     private final List<OrderItem> cartItems;
 
     // Constructor for existing test launcher
+    /**
+     * Creates a menu frame instance.
+     *
+     * @param restaurantId the restaurant id value
+     */
     public MenuFrame(int restaurantId) {
         this(restaurantId, null);
     }
 
-    // Constructor used after successful login
+    // Constructor for compatibility with existing code
+    /**
+     * Creates a menu frame instance.
+     *
+     * @param restaurantId the restaurant id value
+     * @param user the user value
+     */
     public MenuFrame(int restaurantId, User user) {
+        this(
+                restaurantId,
+                user,
+                new OrderService(
+                        new OrderRepository(),
+                        new RestaurantRepository(),
+                        NotificationConfiguration.createEmailPublisher()
+                )
+        );
+    }
+
+    // Constructor using the shared OrderService
+    /**
+     * Creates a menu frame instance.
+     *
+     * @param restaurantId the restaurant id value
+     * @param user the user value
+     * @param orderService the order service value
+     */
+    public MenuFrame(
+            int restaurantId,
+            User user,
+            OrderService orderService) {
 
         this.restaurantId = restaurantId;
         this.currentUser = user;
 
+        this.orderService = Objects.requireNonNull(
+                orderService,
+                "OrderService cannot be null"
+        );
+
         menuService = new MenuService();
-        orderService = new OrderService();
 
         menuListModel = new DefaultListModel<>();
         cartListModel = new DefaultListModel<>();
@@ -126,8 +185,7 @@ public class MenuFrame extends JFrame {
                 new FlowLayout(FlowLayout.CENTER)
         );
 
-        JButton addButton =
-                new JButton("Add to Cart");
+        JButton addButton = new JButton("Add to Cart");
 
         controlsPanel.add(new JLabel("Quantity:"));
         controlsPanel.add(quantitySpinner);
@@ -143,8 +201,7 @@ public class MenuFrame extends JFrame {
                 new BorderLayout(5, 5)
         );
 
-        JLabel cartTitle =
-                new JLabel("Your Cart");
+        JLabel cartTitle = new JLabel("Your Cart");
 
         cartTitle.setFont(
                 new Font("Arial", Font.BOLD, 16)
@@ -247,6 +304,7 @@ public class MenuFrame extends JFrame {
     private void loadAvailableMenuItems() {
 
         try {
+
             availableItems =
                     menuService.getAvailableMenuItems(
                             restaurantId
@@ -301,6 +359,7 @@ public class MenuFrame extends JFrame {
                 (Integer) quantitySpinner.getValue();
 
         try {
+
             OrderItem orderItem = new OrderItem(
                     selectedItem,
                     quantity
@@ -437,6 +496,7 @@ public class MenuFrame extends JFrame {
                 addressField.getText().trim();
 
         try {
+
             // Create the order object
             Order order = new Order(
                     currentUser.getId(),
@@ -553,6 +613,7 @@ public class MenuFrame extends JFrame {
         int orderId;
 
         try {
+
             orderId = Integer.parseInt(input);
 
             if (orderId <= 0) {
@@ -586,6 +647,7 @@ public class MenuFrame extends JFrame {
         }
 
         try {
+
             boolean cancelled =
                     orderService.cancelOrder(
                             orderId,

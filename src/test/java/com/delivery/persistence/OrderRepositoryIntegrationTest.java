@@ -2,6 +2,7 @@
 package com.delivery.persistence;
 
 import static org.junit.jupiter.api.Assertions.*;
+import com.delivery.domain.OrderStatus;
 
 
 import java.sql.Connection;
@@ -1045,5 +1046,230 @@ class OrderRepositoryIntegrationTest {
      }
  }
  
+ @Test
+ void testOrderStatusTransitionsInDatabase()
+         throws SQLException {
+
+     Order order = createValidOrder();
+     int orderId = 0;
+
+     try {
+         orderId = saveTestOrder(order);
+         int customerId = order.getCustomerId();
+
+         // New order starts as PENDING
+         assertEquals("PENDING", findOrderStatus(orderId));
+
+         // PENDING -> PREPARING
+         assertTrue(repository.updateOrderStatus(
+                 orderId, customerId, OrderStatus.PREPARING));
+
+         assertEquals("PREPARING", findOrderStatus(orderId));
+
+         // PREPARING -> READY
+         assertTrue(repository.updateOrderStatus(
+                 orderId, customerId, OrderStatus.READY));
+
+         assertEquals("READY", findOrderStatus(orderId));
+
+         // READY -> DELIVERED directly is not allowed
+         assertFalse(repository.updateOrderStatus(
+                 orderId, customerId, OrderStatus.DELIVERED));
+
+         // Status must remain READY
+         assertEquals("READY", findOrderStatus(orderId));
+
+         // OUT_FOR_DELIVERY requires an assigned driver
+         assertFalse(repository.updateOrderStatus(
+                 orderId, customerId,
+                 OrderStatus.OUT_FOR_DELIVERY));
+
+         assertEquals("READY", findOrderStatus(orderId));
+
+     } finally {
+         if (orderId > 0) {
+             deleteTestOrder(orderId);
+         }
+     }
+ }
  
+ @Test
+ void testOrderCanGoOutForDeliveryWithAssignedDriver()
+         throws SQLException {
+
+     Order order = createValidOrder();
+
+     int orderId = 0;
+     int driverId = 0;
+
+     try {
+         String insertDriverSql =
+                 "INSERT INTO drivers "
+                 + "(name, status, distance_km, estimated_arrival_minutes) "
+                 + "VALUES ('Delivery Status Test Driver', "
+                 + "'AVAILABLE', 2.0, 5) RETURNING id";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps = con.prepareStatement(insertDriverSql);
+              ResultSet rs = ps.executeQuery()) {
+
+             assertTrue(rs.next());
+             driverId = rs.getInt(1);
+         }
+
+         orderId = saveTestOrder(order);
+
+         int customerId = order.getCustomerId();
+
+         // Assign a driver to the order
+         assertTrue(repository.assignDriver(orderId, driverId));
+
+         // Move the order through valid statuses
+         assertTrue(repository.updateOrderStatus(
+                 orderId, customerId, OrderStatus.PREPARING));
+
+         assertTrue(repository.updateOrderStatus(
+                 orderId, customerId, OrderStatus.READY));
+
+         assertTrue(repository.updateOrderStatus(
+                 orderId, customerId, OrderStatus.OUT_FOR_DELIVERY));
+
+         assertEquals("OUT_FOR_DELIVERY", findOrderStatus(orderId));
+
+         // Complete the delivery
+         assertTrue(repository.updateOrderStatus(
+                 orderId, customerId, OrderStatus.DELIVERED));
+
+         assertEquals("DELIVERED", findOrderStatus(orderId));
+
+         // Delivered orders cannot be changed again
+         assertFalse(repository.updateOrderStatus(
+                 orderId, customerId, OrderStatus.PREPARING));
+
+     } finally {
+
+         // Delete the test order before its driver
+         if (orderId > 0) {
+             deleteTestOrder(orderId);
+         }
+
+         if (driverId > 0) {
+             try (Connection con = DatabaseConnection.getConnection();
+                  PreparedStatement ps = con.prepareStatement(
+                          "DELETE FROM drivers WHERE id = ?")) {
+
+                 ps.setInt(1, driverId);
+                 ps.executeUpdate();
+             }
+         }
+     }
+ }
+ 
+ 
+
+ // Sprint 3 - Release driver automatically after delivery
+ @Test
+ void testDriverBecomesAvailableAfterDelivery()
+         throws SQLException {
+
+     Order order = createValidOrder();
+
+     int orderId = 0;
+     int driverId = 0;
+
+     try {
+         // Create a temporary driver for this test
+         String insertDriverSql =
+                 "INSERT INTO drivers "
+                 + "(name, status, distance_km, "
+                 + "estimated_arrival_minutes) "
+                 + "VALUES (?, 'AVAILABLE', 2.0, 5) "
+                 + "RETURNING id";
+
+         try (Connection con = DatabaseConnection.getConnection();
+              PreparedStatement ps =
+                      con.prepareStatement(insertDriverSql)) {
+
+             ps.setString(1, "Release Test Driver");
+
+             try (ResultSet rs = ps.executeQuery()) {
+                 assertTrue(rs.next());
+                 driverId = rs.getInt("id");
+             }
+         }
+
+         // Create a separate test order
+         orderId = saveTestOrder(order);
+         int customerId = order.getCustomerId();
+
+         // Assign the driver
+         assertTrue(repository.assignDriver(orderId, driverId));
+
+         // Verify driver becomes BUSY
+         assertEquals("BUSY", findDriverStatus(driverId));
+
+         // Move the order through valid statuses
+         assertTrue(repository.updateOrderStatus(
+                 orderId, customerId, OrderStatus.PREPARING));
+
+         assertTrue(repository.updateOrderStatus(
+                 orderId, customerId, OrderStatus.READY));
+
+         assertTrue(repository.updateOrderStatus(
+                 orderId, customerId,
+                 OrderStatus.OUT_FOR_DELIVERY));
+
+         // Complete the delivery
+         assertTrue(repository.updateOrderStatus(
+                 orderId, customerId, OrderStatus.DELIVERED));
+
+         // Verify both database changes
+         assertEquals("DELIVERED", findOrderStatus(orderId));
+
+         assertEquals("AVAILABLE", findDriverStatus(driverId));
+
+         // A delivered order cannot be updated again
+         assertFalse(repository.updateOrderStatus(
+                 orderId, customerId, OrderStatus.PREPARING));
+
+     } finally {
+
+         // Remove test order before deleting its driver
+         if (orderId > 0) {
+             deleteTestOrder(orderId);
+         }
+
+         if (driverId > 0) {
+             try (Connection con =
+                          DatabaseConnection.getConnection();
+                  PreparedStatement ps =
+                          con.prepareStatement(
+                                  "DELETE FROM drivers WHERE id = ?")) {
+
+                 ps.setInt(1, driverId);
+                 ps.executeUpdate();
+             }
+         }
+     }
+ }
+
+ // Helper method - read the driver's current status
+ private String findDriverStatus(int driverId)
+         throws SQLException {
+
+     String sql =
+             "SELECT status FROM drivers WHERE id = ?";
+
+     try (Connection con = DatabaseConnection.getConnection();
+          PreparedStatement ps = con.prepareStatement(sql)) {
+
+         ps.setInt(1, driverId);
+
+         try (ResultSet rs = ps.executeQuery()) {
+             assertTrue(rs.next(), "Test driver was not found");
+             return rs.getString("status");
+         }
+     }
+ }
+
 }

@@ -36,3 +36,10 @@ BEGIN
         ON DELETE RESTRICT;
     END IF;
 END $$;
+
+
+-- Sprint 3: Customer Email Notifications
+-- Email address used by the Observer Pattern
+
+ALTER TABLE public.users
+ADD COLUMN IF NOT EXISTS email VARCHAR(255);

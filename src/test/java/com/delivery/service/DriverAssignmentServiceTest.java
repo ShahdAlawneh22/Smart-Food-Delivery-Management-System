@@ -139,4 +139,69 @@ class DriverAssignmentServiceTest {
         assertThrows(NullPointerException.class,
                 () -> service.assignDriver(10, null));
     }
+    
+
+@Test
+void testSuccessfulAssignmentPublishesDriverAssignedEvent()
+        throws SQLException {
+
+    DriverRepository drivers = mock(DriverRepository.class);
+    OrderRepository orders = mock(OrderRepository.class);
+    OrderEventPublisher publisher =
+            mock(OrderEventPublisher.class);
+
+    Driver driver = new Driver(
+            1, "Ahmad", DriverStatus.AVAILABLE, 2.5, 8);
+
+    when(drivers.findAvailableDrivers())
+            .thenReturn(List.of(driver));
+
+    when(orders.assignDriver(10, 1))
+            .thenReturn(true);
+
+    when(orders.findCustomerIdByOrderId(10))
+            .thenReturn(2);
+
+    DriverAssignmentService service =
+            new DriverAssignmentService(
+                    drivers, orders, publisher);
+
+    int driverId = service.assignDriver(
+            10, new NearestDriverStrategy());
+
+    assertEquals(1, driverId);
+
+    verify(publisher, times(1)).publishEvent(
+            10, 2, "DRIVER_ASSIGNED");
+}
+
+@Test
+void testFailedAssignmentDoesNotPublishEvent()
+        throws SQLException {
+
+    DriverRepository drivers = mock(DriverRepository.class);
+    OrderRepository orders = mock(OrderRepository.class);
+    OrderEventPublisher publisher =
+            mock(OrderEventPublisher.class);
+
+    Driver driver = new Driver(
+            1, "Ahmad", DriverStatus.AVAILABLE, 2.5, 8);
+
+    when(drivers.findAvailableDrivers())
+            .thenReturn(List.of(driver));
+
+    when(orders.assignDriver(10, 1))
+            .thenReturn(false);
+
+    DriverAssignmentService service =
+            new DriverAssignmentService(
+                    drivers, orders, publisher);
+
+    assertThrows(IllegalStateException.class,
+            () -> service.assignDriver(
+                    10, new NearestDriverStrategy()));
+
+    verifyNoInteractions(publisher);
+}
+
 }

@@ -2,8 +2,12 @@
 # Maven build files
 target/
 
-# Eclipse temporary files
+# Eclipse local files
 .metadata/
+.classpath
+.project
+.settings/
+*.launch
 
 # Operating system files
 .DS_Store
@@ -13,3 +17,6 @@ Thumbs.db
 .env
 .env.*
 
+# Local credentials and configuration
+*.credentials
+*.secrets

@@ -10,8 +10,26 @@ import java.util.List;
 import com.delivery.domain.Driver;
 import com.delivery.domain.DriverStatus;
 
+/**
+ * Provides the driver repository component of the Smart Food Delivery Management System.
+    
+ */
 public class DriverRepository {
 
+    /**
+     * Creates a DriverRepository instance.
+     
+     */
+    public DriverRepository() {
+    }
+
+
+    /**
+     * Finds available drivers.
+     *
+     * @return the result of this operation
+     * @throws SQLException if a database operation fails
+     */
     public List<Driver> findAvailableDrivers()
             throws SQLException {
 

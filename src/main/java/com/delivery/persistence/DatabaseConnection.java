@@ -5,10 +5,29 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
+/**
+ * Provides the database connection component of the Smart Food Delivery Management System.
+     
+ */
 public class DatabaseConnection {
+
+    /**
+     * Creates a DatabaseConnection instance.
+     
+     */
+    public DatabaseConnection() {
+    }
+
 
     private static final String URL =
     		"jdbc:postgresql://localhost:5432/smart_food_delivery";
+    /**
+     * Returns the connection.
+     *
+     * @return the result of this operation
+     * @throws SQLException if a database operation fails
+    
+     */
     public static Connection getConnection() throws SQLException {
 
         String username = System.getenv("DB_USER");

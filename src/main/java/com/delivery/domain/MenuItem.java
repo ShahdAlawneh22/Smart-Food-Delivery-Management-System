@@ -1,6 +1,9 @@
 
 package com.delivery.domain;
 
+/**
+ * Provides the menu item component of the Smart Food Delivery Management System.
+ */
 public class MenuItem {
 
     private final int id;
@@ -9,10 +12,27 @@ public class MenuItem {
     private final double price;
     private final boolean available;
 
+    /**
+     * Creates a menu item instance.
+     *
+     * @param id the id value
+     * @param name the name value
+     * @param price the price value
+     * @param available the available value
+     */
     public MenuItem(int id, String name, double price, boolean available) {
         this(id, 0, name, price, available);
     }
 
+    /**
+     * Creates a menu item instance.
+     *
+     * @param id the id value
+     * @param restaurantId the restaurant id value
+     * @param name the name value
+     * @param price the price value
+     * @param available the available value
+     */
     public MenuItem(int id, int restaurantId, String name,
                     double price, boolean available) {
 
@@ -39,22 +59,47 @@ public class MenuItem {
         this.available = available;
     }
 
+    /**
+     * Returns the id.
+     *
+     * @return the result of this operation
+     */
     public int getId() {
         return id;
     }
 
+    /**
+     * Returns the restaurant id.
+     *
+     * @return the result of this operation
+     */
     public int getRestaurantId() {
         return restaurantId;
     }
 
+    /**
+     * Returns the name.
+     *
+     * @return the result of this operation
+     */
     public String getName() {
         return name;
     }
 
+    /**
+     * Returns the price.
+     *
+     * @return the result of this operation
+     */
     public double getPrice() {
         return price;
     }
 
+    /**
+     * Checks whether available.
+     *
+     * @return the result of this operation
+     */
     public boolean isAvailable() {
         return available;
     }

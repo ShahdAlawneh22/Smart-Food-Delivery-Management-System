@@ -1,5 +1,8 @@
 package com.delivery.domain;
 
+/**
+ * Provides the driver component of the Smart Food Delivery Management System.
+ */
 public class Driver {
 
     private final int id;
@@ -8,6 +11,15 @@ public class Driver {
     private final double distanceKm;
     private final int estimatedArrivalMinutes;
 
+    /**
+     * Creates a driver instance.
+     *
+     * @param id the id value
+     * @param name the name value
+     * @param status the status value
+     * @param distanceKm the distance km value
+     * @param estimatedArrivalMinutes the estimated arrival minutes value
+     */
     public Driver(int id, String name, DriverStatus status,
                   double distanceKm, int estimatedArrivalMinutes) {
 
@@ -43,30 +55,63 @@ public class Driver {
         this.estimatedArrivalMinutes = estimatedArrivalMinutes;
     }
 
+    /**
+     * Returns the id.
+     *
+     * @return the result of this operation
+     */
     public int getId() {
         return id;
     }
 
+    /**
+     * Returns the name.
+     *
+     * @return the result of this operation
+     */
     public String getName() {
         return name;
     }
 
+    /**
+     * Returns the status.
+     *
+     * @return the result of this operation
+     */
     public DriverStatus getStatus() {
         return status;
     }
 
+    /**
+     * Returns the distance km.
+     *
+     * @return the result of this operation
+     */
     public double getDistanceKm() {
         return distanceKm;
     }
 
+    /**
+     * Returns the estimated arrival minutes.
+     *
+     * @return the result of this operation
+     */
     public int getEstimatedArrivalMinutes() {
         return estimatedArrivalMinutes;
     }
 
+    /**
+     * Checks whether available.
+     *
+     * @return the result of this operation
+     */
     public boolean isAvailable() {
         return status == DriverStatus.AVAILABLE;
     }
 
+    /**
+     * Performs the mark busy operation.
+     */
     public void markBusy() {
         if (!isAvailable()) {
             throw new IllegalStateException(
