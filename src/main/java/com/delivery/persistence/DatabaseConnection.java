@@ -20,7 +20,7 @@ public class DatabaseConnection {
 
 
     private static final String URL =
-    		"jdbc:postgresql://localhost:5432/smart_food_delivery";
+    		"jdbc:postgresql://localhost:5432/smart_food_delivery_new";
     /**
      * Returns the connection.
      *

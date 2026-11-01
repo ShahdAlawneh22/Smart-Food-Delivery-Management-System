@@ -1,8 +1,9 @@
 
 package com.delivery.persistence;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Connection;
-import com.delivery.domain.OrderStatus;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -10,84 +11,170 @@ import java.sql.Statement;
 
 import com.delivery.domain.Order;
 import com.delivery.domain.OrderItem;
+import com.delivery.domain.OrderStatus;
 
 /**
- * Provides the order repository component of the Smart Food Delivery Management System.
+ * Handles persistence operations for customer orders.
  */
 public class OrderRepository {
 
     /**
-     * Creates a OrderRepository instance.
+     * Creates an order repository.
      */
     public OrderRepository() {
     }
 
-
-    
-
-    // US2.3 - Save order with delivery information
     /**
-     * Performs the save order operation.
+     * Saves an order using the original Sprint 2 method.
      *
-     * @param order the order value
-     * @param deliveryZone the delivery zone value
-     * @param deliveryAddress the delivery address value
-     * @return the result of this operation
-     * @throws SQLException if a database operation fails
+     * @param order the order to save
+     * @param deliveryZone the delivery zone
+     * @param deliveryAddress the delivery address
+     * @return generated order ID
+     * @throws SQLException if saving fails
      */
     public int saveOrder(
             Order order,
             String deliveryZone,
             String deliveryAddress) throws SQLException {
 
-        if (order == null) {
+        validateOrderInformation(
+                order, deliveryZone, deliveryAddress);
+
+        return insertOrder(
+                order,
+                deliveryZone.trim(),
+                deliveryAddress.trim(),
+                null,
+                null
+        );
+    }
+
+    /**
+     * Saves an order with distance-based delivery pricing.
+     *
+     * @param order the order to save
+     * @param deliveryZone the delivery zone
+     * @param deliveryAddress the delivery address
+     * @param distanceKm delivery distance in kilometers
+     * @param deliveryFee calculated delivery fee
+     * @return generated order ID
+     * @throws SQLException if saving fails
+     */
+    public int saveOrder(
+            Order order,
+            String deliveryZone,
+            String deliveryAddress,
+            BigDecimal distanceKm,
+            BigDecimal deliveryFee) throws SQLException {
+
+        validateOrderInformation(
+                order, deliveryZone, deliveryAddress);
+
+        if (distanceKm == null
+                || distanceKm.signum() < 0) {
             throw new IllegalArgumentException(
-                    "Order cannot be null"
-            );
+                    "Delivery distance cannot be negative or null");
         }
 
-        if (deliveryZone == null
-                || deliveryZone.trim().isEmpty()) {
+        if (deliveryFee == null
+                || deliveryFee.signum() < 0) {
             throw new IllegalArgumentException(
-                    "Delivery zone cannot be empty"
-            );
-        }
-
-        if (deliveryAddress == null
-                || deliveryAddress.trim().isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Delivery address cannot be empty"
-            );
+                    "Delivery fee cannot be negative or null");
         }
 
         return insertOrder(
                 order,
                 deliveryZone.trim(),
-                deliveryAddress.trim()
+                deliveryAddress.trim(),
+                distanceKm,
+                deliveryFee
         );
     }
 
-    private int insertOrder(
+    /**
+     * Validates information required to save an order.
+     *
+     * @param order the order
+     * @param deliveryZone the delivery zone
+     * @param deliveryAddress the delivery address
+     */
+    private void validateOrderInformation(
             Order order,
             String deliveryZone,
-            String deliveryAddress) throws SQLException {
+            String deliveryAddress) {
 
         if (order == null) {
             throw new IllegalArgumentException(
-                    "Order cannot be null"
-            );
+                    "Order cannot be null");
         }
 
-        String orderSql =
-                "INSERT INTO orders "
-                + "(customer_id, restaurant_id, status, "
-                + "total_amount, delivery_zone, delivery_address) "
-                + "VALUES (?, ?, ?, ?, ?, ?)";
+        if (deliveryZone == null
+                || deliveryZone.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Delivery zone cannot be empty");
+        }
+
+        if (deliveryAddress == null
+                || deliveryAddress.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Delivery address cannot be empty");
+        }
+    }
+
+    /**
+     * Inserts an order and its items in one transaction.
+     *
+     * @param order the order
+     * @param deliveryZone the delivery zone
+     * @param deliveryAddress the delivery address
+     * @param distanceKm optional delivery distance
+     * @param deliveryFee optional delivery fee
+     * @return generated order ID
+     * @throws SQLException if saving fails
+     */
+    private int insertOrder(
+            Order order,
+            String deliveryZone,
+            String deliveryAddress,
+            BigDecimal distanceKm,
+            BigDecimal deliveryFee) throws SQLException {
+
+        boolean hasDeliveryPricing =
+                distanceKm != null && deliveryFee != null;
+
+        String orderSql;
+
+        if (hasDeliveryPricing) {
+            orderSql =
+                    "INSERT INTO orders "
+                    + "(customer_id, restaurant_id, status, "
+                    + "total_amount, delivery_zone, delivery_address, "
+                    + "delivery_distance_km, delivery_fee) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        } else {
+            orderSql =
+                    "INSERT INTO orders "
+                    + "(customer_id, restaurant_id, status, "
+                    + "total_amount, delivery_zone, delivery_address) "
+                    + "VALUES (?, ?, ?, ?, ?, ?)";
+        }
 
         String itemSql =
                 "INSERT INTO order_items "
                 + "(order_id, menu_item_id, quantity, unit_price) "
                 + "VALUES (?, ?, ?, ?)";
+
+        BigDecimal foodTotal = BigDecimal.valueOf(
+                order.getTotal()
+        ).setScale(2, RoundingMode.HALF_UP);
+
+        BigDecimal finalTotal = foodTotal;
+
+        if (hasDeliveryPricing) {
+            finalTotal = foodTotal.add(deliveryFee)
+                    .setScale(2, RoundingMode.HALF_UP);
+        }
 
         try (Connection connection =
                 DatabaseConnection.getConnection()) {
@@ -103,23 +190,30 @@ public class OrderRepository {
                                 Statement.RETURN_GENERATED_KEYS)) {
 
                     orderStatement.setInt(
-                            1, order.getCustomerId()
-                    );
+                            1, order.getCustomerId());
+
                     orderStatement.setInt(
-                            2, order.getRestaurantId()
-                    );
+                            2, order.getRestaurantId());
+
                     orderStatement.setString(
-                            3, order.getStatus().name()
-                    );
-                    orderStatement.setDouble(
-                            4, order.getTotal()
-                    );
+                            3, order.getStatus().name());
+
+                    orderStatement.setBigDecimal(
+                            4, finalTotal);
+
                     orderStatement.setString(
-                            5, deliveryZone
-                    );
+                            5, deliveryZone);
+
                     orderStatement.setString(
-                            6, deliveryAddress
-                    );
+                            6, deliveryAddress);
+
+                    if (hasDeliveryPricing) {
+                        orderStatement.setBigDecimal(
+                                7, distanceKm);
+
+                        orderStatement.setBigDecimal(
+                                8, deliveryFee);
+                    }
 
                     orderStatement.executeUpdate();
 
@@ -128,8 +222,7 @@ public class OrderRepository {
 
                         if (!keys.next()) {
                             throw new SQLException(
-                                    "Failed to generate order ID"
-                            );
+                                    "Failed to generate order ID");
                         }
 
                         generatedOrderId = keys.getInt(1);
@@ -142,17 +235,16 @@ public class OrderRepository {
                     for (OrderItem item : order.getItems()) {
 
                         itemStatement.setInt(
-                                1, generatedOrderId
-                        );
+                                1, generatedOrderId);
+
                         itemStatement.setInt(
-                                2, item.getMenuItem().getId()
-                        );
+                                2, item.getMenuItem().getId());
+
                         itemStatement.setInt(
-                                3, item.getQuantity()
-                        );
+                                3, item.getQuantity());
+
                         itemStatement.setDouble(
-                                4, item.getMenuItem().getPrice()
-                        );
+                                4, item.getMenuItem().getPrice());
 
                         itemStatement.addBatch();
                     }
@@ -176,16 +268,13 @@ public class OrderRepository {
         }
     }
 
-    
-
-    // US2.4 - Cancel only the customer's own pending order
     /**
-     * Checks whether the operation can cel order.
+     * Cancels only the customer's own pending order.
      *
-     * @param orderId the order id value
-     * @param customerId the customer id value
-     * @return the result of this operation
-     * @throws SQLException if a database operation fails
+     * @param orderId the order ID
+     * @param customerId the customer ID
+     * @return true when cancellation succeeds
+     * @throws SQLException if database access fails
      */
     public boolean cancelOrder(
             int orderId,
@@ -193,14 +282,12 @@ public class OrderRepository {
 
         if (orderId <= 0) {
             throw new IllegalArgumentException(
-                    "Order ID must be positive"
-            );
+                    "Order ID must be positive");
         }
 
         if (customerId <= 0) {
             throw new IllegalArgumentException(
-                    "Customer ID must be positive"
-            );
+                    "Customer ID must be positive");
         }
 
         String sql =
@@ -211,9 +298,9 @@ public class OrderRepository {
                 + "AND status = 'PENDING'";
 
         try (Connection connection =
-                DatabaseConnection.getConnection();
+                     DatabaseConnection.getConnection();
              PreparedStatement statement =
-                connection.prepareStatement(sql)) {
+                     connection.prepareStatement(sql)) {
 
             statement.setInt(1, orderId);
             statement.setInt(2, customerId);
@@ -221,17 +308,18 @@ public class OrderRepository {
             return statement.executeUpdate() == 1;
         }
     }
- // US3.1 - Assign an available driver to an order
+
     /**
-     * Performs the assign driver operation.
+     * Assigns an available driver to an eligible order.
      *
-     * @param orderId the order id value
-     * @param driverId the driver id value
-     * @return the result of this operation
-     * @throws SQLException if a database operation fails
+     * @param orderId the order ID
+     * @param driverId the driver ID
+     * @return true when the driver is assigned
+     * @throws SQLException if database access fails
      */
-    public boolean assignDriver(int orderId, int driverId)
-            throws SQLException {
+    public boolean assignDriver(
+            int orderId,
+            int driverId) throws SQLException {
 
         if (orderId <= 0 || driverId <= 0) {
             throw new IllegalArgumentException(
@@ -242,7 +330,8 @@ public class OrderRepository {
                 "SELECT id FROM orders "
                 + "WHERE id = ? "
                 + "AND driver_id IS NULL "
-                + "AND status IN ('PENDING', 'PREPARING', 'READY') "
+                + "AND status IN "
+                + "('PENDING', 'CONFIRMED', 'PREPARING', 'READY') "
                 + "FOR UPDATE";
 
         String updateDriverSql =
@@ -259,13 +348,14 @@ public class OrderRepository {
             connection.setAutoCommit(false);
 
             try {
-                // Lock and verify the order first
                 try (PreparedStatement statement =
                         connection.prepareStatement(lockOrderSql)) {
 
                     statement.setInt(1, orderId);
 
-                    try (ResultSet result = statement.executeQuery()) {
+                    try (ResultSet result =
+                            statement.executeQuery()) {
+
                         if (!result.next()) {
                             connection.rollback();
                             return false;
@@ -273,7 +363,6 @@ public class OrderRepository {
                     }
                 }
 
-                // Assign only an available driver
                 try (PreparedStatement statement =
                         connection.prepareStatement(updateDriverSql)) {
 
@@ -285,7 +374,6 @@ public class OrderRepository {
                     }
                 }
 
-                // Record the driver in the order
                 try (PreparedStatement statement =
                         connection.prepareStatement(updateOrderSql)) {
 
@@ -302,6 +390,7 @@ public class OrderRepository {
                 return true;
 
             } catch (SQLException | RuntimeException e) {
+
                 try {
                     connection.rollback();
                 } catch (SQLException rollbackError) {
@@ -312,18 +401,15 @@ public class OrderRepository {
             }
         }
     }
-    
- // US3.3 - Update order status with valid transitions
 
-    // US3.3 - Update order status and release driver on delivery
     /**
-     * Updates order status.
+     * Updates an order status using valid transitions.
      *
-     * @param orderId the order id value
-     * @param customerId the customer id value
-     * @param newStatus the new status value
-     * @return the result of this operation
-     * @throws SQLException if a database operation fails
+     * @param orderId the order ID
+     * @param customerId the customer ID
+     * @param newStatus the requested status
+     * @return true when the status changes
+     * @throws SQLException if database access fails
      */
     public boolean updateOrderStatus(
             int orderId,
@@ -361,7 +447,6 @@ public class OrderRepository {
                 OrderStatus currentStatus;
                 Integer driverId;
 
-                // Lock the order and read its current state
                 try (PreparedStatement ps =
                         connection.prepareStatement(selectSql)) {
 
@@ -383,31 +468,33 @@ public class OrderRepository {
                     }
                 }
 
-                // Validate allowed status transitions
-                boolean validTransition = switch (currentStatus) {
+                boolean validTransition =
+                        switch (currentStatus) {
 
-                    case PENDING ->
-                        newStatus == OrderStatus.PREPARING;
+                            case PENDING ->
+                                newStatus == OrderStatus.CONFIRMED;
 
-                    case PREPARING ->
-                        newStatus == OrderStatus.READY;
+                            case CONFIRMED ->
+                                newStatus == OrderStatus.PREPARING;
 
-                    case READY ->
-                        newStatus == OrderStatus.OUT_FOR_DELIVERY
-                        && driverId != null;
+                            case PREPARING ->
+                                newStatus == OrderStatus.READY;
 
-                    case OUT_FOR_DELIVERY ->
-                        newStatus == OrderStatus.DELIVERED;
+                            case READY ->
+                                newStatus == OrderStatus.OUT_FOR_DELIVERY
+                                && driverId != null;
 
-                    case DELIVERED, CANCELLED -> false;
-                };
+                            case OUT_FOR_DELIVERY ->
+                                newStatus == OrderStatus.DELIVERED;
+
+                            case DELIVERED, CANCELLED -> false;
+                        };
 
                 if (!validTransition) {
                     connection.rollback();
                     return false;
                 }
 
-                // Update the order status
                 try (PreparedStatement ps =
                         connection.prepareStatement(updateOrderSql)) {
 
@@ -421,7 +508,6 @@ public class OrderRepository {
                     }
                 }
 
-                // Release the assigned driver after delivery
                 if (newStatus == OrderStatus.DELIVERED
                         && driverId != null) {
 
@@ -438,7 +524,6 @@ public class OrderRepository {
                     }
                 }
 
-                // Save both changes together
                 connection.commit();
                 return true;
 
@@ -454,15 +539,13 @@ public class OrderRepository {
             }
         }
     }
- 
 
-    // Sprint 3 - Find the customer who owns an order
     /**
-     * Finds customer id by order id.
+     * Finds the customer who owns an order.
      *
-     * @param orderId the order id value
-     * @return the result of this operation
-     * @throws SQLException if a database operation fails
+     * @param orderId the order ID
+     * @return customer ID or zero when not found
+     * @throws SQLException if database access fails
      */
     public int findCustomerIdByOrderId(int orderId)
             throws SQLException {
@@ -492,5 +575,4 @@ public class OrderRepository {
 
         return 0;
     }
-
 }

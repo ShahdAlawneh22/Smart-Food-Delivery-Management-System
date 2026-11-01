@@ -5,16 +5,25 @@ package com.delivery.domain;
  * Represents the supported order status values.
  */
 public enum OrderStatus {
-    /** Represents the pending value. */
+
+    /** Order has been placed and is waiting for confirmation. */
     PENDING,
-    /** Represents the preparing value. */
+
+    /** Order has been confirmed by the restaurant. */
+    CONFIRMED,
+
+    /** Restaurant is preparing the order. */
     PREPARING,
-    /** Represents the ready value. */
+
+    /** Order is ready for delivery. */
     READY,
-    /** Represents the out_for_delivery value. */
+
+    /** Driver is delivering the order. */
     OUT_FOR_DELIVERY,
-    /** Represents the delivered value. */
+
+    /** Order has been delivered successfully. */
     DELIVERED,
-    /** Represents the cancelled value. */
+
+    /** Order has been cancelled. */
     CANCELLED
 }
