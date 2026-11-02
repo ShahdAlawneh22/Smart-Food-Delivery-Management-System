@@ -280,6 +280,75 @@ public class OrderService {
         }
     }
 
+    /**
+     * Creates an order with a distance-based delivery fee.
+     *
+     * @param order the customer order
+     * @param deliveryZone the selected delivery zone
+     * @param deliveryAddress the delivery address
+     * @param distanceKm delivery distance in kilometers
+     * @return the generated order ID
+     * @throws IllegalArgumentException if the distance or
+     *         delivery information is invalid
+     * @throws IllegalStateException if saving the order fails
+     */
+    public int createOrder(
+            Order order,
+            String deliveryZone,
+            String deliveryAddress,
+            BigDecimal distanceKm) {
+
+        if (order == null) {
+            throw new IllegalArgumentException(
+                    "Order cannot be null");
+        }
+
+        if (distanceKm == null
+                || distanceKm.signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Delivery distance cannot be negative or null");
+        }
+
+        try {
+            DeliveryPolicy policy =
+                    restaurantRepository.getDeliveryPolicy(
+                            order.getRestaurantId());
+
+            validateDeliveryPolicy(
+                    order,
+                    deliveryZone,
+                    deliveryAddress,
+                    policy);
+
+            DeliveryCostService deliveryCostService =
+                    new DeliveryCostService();
+
+            BigDecimal deliveryFee =
+                    deliveryCostService.calculateDeliveryFee(
+                            distanceKm);
+
+            int savedOrderId = orderRepository.saveOrder(
+                    order,
+                    deliveryZone.trim(),
+                    deliveryAddress.trim(),
+                    distanceKm,
+                    deliveryFee);
+
+            if (savedOrderId > 0) {
+                publishSafely(
+                        savedOrderId,
+                        order.getCustomerId(),
+                        "ORDER_PLACED");
+            }
+
+            return savedOrderId;
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                    "Unable to create order in database", e);
+        }
+    }
+
     // Notification failures must not undo a saved order
     private void publishSafely(
             int orderId,

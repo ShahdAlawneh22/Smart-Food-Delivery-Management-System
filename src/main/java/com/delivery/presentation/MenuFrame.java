@@ -375,6 +375,11 @@ public class MenuFrame extends JFrame {
     /**
      * Places an order after validating delivery information.
      */
+
+    /**
+     * Places an order with distance-based delivery pricing.
+     * Displays the delivery fee and final total before confirmation.
+     */
     private void placeOrder() {
 
         if (currentUser == null
@@ -397,8 +402,6 @@ public class MenuFrame extends JFrame {
             return;
         }
 
-        // US4.2: Collect delivery distance as well as
-        // the existing zone and address information.
         JTextField zoneField = new JTextField(20);
         JTextField addressField = new JTextField(25);
         JTextField distanceField = new JTextField(10);
@@ -438,16 +441,9 @@ public class MenuFrame extends JFrame {
             return;
         }
 
-        String deliveryZone =
-                zoneField.getText().trim();
-
-        String deliveryAddress =
-                addressField.getText().trim();
-
-        // Distance is collected for the upcoming
-        // service and persistence integration.
-        String distanceText =
-                distanceField.getText().trim();
+        String deliveryZone = zoneField.getText().trim();
+        String deliveryAddress = addressField.getText().trim();
+        String distanceText = distanceField.getText().trim();
 
         try {
             if (distanceText.isEmpty()) {
@@ -459,8 +455,9 @@ public class MenuFrame extends JFrame {
             java.math.BigDecimal distanceKm;
 
             try {
-                distanceKm =
-                        new java.math.BigDecimal(distanceText);
+                distanceKm = new java.math.BigDecimal(
+                        distanceText
+                );
             } catch (NumberFormatException e) {
                 throw new IllegalArgumentException(
                         "Please enter a valid delivery distance."
@@ -473,65 +470,72 @@ public class MenuFrame extends JFrame {
                 );
             }
 
-            // Create the order object.
             Order order = new Order(
                     currentUser.getId(),
                     restaurantId,
                     new ArrayList<>(cartItems)
             );
 
-            // Current order total is still the food subtotal.
-            // Delivery cost will be incorporated when
-            // OrderService and OrderRepository are updated.
-            String confirmationMessage =
-                    "Confirm order?\n"
-                    + "Food Total: "
-                    + String.format("%.2f", order.getTotal())
-                    + "\nDelivery Zone: "
-                    + deliveryZone
-                    + "\nDelivery Address: "
-                    + deliveryAddress
+            com.delivery.service.DeliveryCostService
+                    deliveryCostService =
+                    new com.delivery.service.DeliveryCostService();
+
+            java.math.BigDecimal foodTotal =
+                    java.math.BigDecimal.valueOf(order.getTotal())
+                            .setScale(
+                                    2,
+                                    java.math.RoundingMode.HALF_UP
+                            );
+
+            java.math.BigDecimal deliveryFee =
+                    deliveryCostService.calculateDeliveryFee(
+                            distanceKm
+                    );
+
+            java.math.BigDecimal finalTotal =
+                    foodTotal.add(deliveryFee);
+
+            String billDetails =
+                    "Food Total: " + foodTotal.toPlainString()
                     + "\nDelivery Distance: "
-                    + distanceKm.toPlainString()
-                    + " km"
-                    + "\n\nDelivery fee is not included yet.";
+                    + distanceKm.toPlainString() + " km"
+                    + "\nDelivery Fee: "
+                    + deliveryFee.toPlainString()
+                    + "\nFinal Total: "
+                    + finalTotal.toPlainString();
 
             int confirmation =
                     JOptionPane.showConfirmDialog(
                             this,
-                            confirmationMessage,
+                            "Confirm order?\n\n"
+                            + billDetails
+                            + "\n\nDelivery Zone: "
+                            + deliveryZone
+                            + "\nDelivery Address: "
+                            + deliveryAddress,
                             "Confirm Order",
-                            JOptionPane.YES_NO_OPTION
+                            JOptionPane.YES_NO_OPTION,
+                            JOptionPane.QUESTION_MESSAGE
                     );
 
             if (confirmation != JOptionPane.YES_OPTION) {
                 return;
             }
 
-            // Existing Sprint 2 order creation method.
-            int savedOrderId =
-                    orderService.createOrder(
-                            order,
-                            deliveryZone,
-                            deliveryAddress
-                    );
+            // Use the Sprint 4 method with delivery distance.
+            int savedOrderId = orderService.createOrder(
+                    order,
+                    deliveryZone,
+                    deliveryAddress,
+                    distanceKm
+            );
 
             JOptionPane.showMessageDialog(
                     this,
                     "Order placed successfully!\n"
-                    + "Order ID: "
-                    + savedOrderId
-                    + "\nStatus: PENDING"
-                    + "\nFood Total: "
-                    + String.format("%.2f", order.getTotal())
-                    + "\nDelivery Zone: "
-                    + deliveryZone
-                    + "\nDelivery Address: "
-                    + deliveryAddress
-                    + "\nDelivery Distance Entered: "
-                    + distanceKm.toPlainString()
-                    + " km"
-                    + "\nDelivery fee is not included yet.",
+                    + "Order ID: " + savedOrderId
+                    + "\nStatus: PENDING\n\n"
+                    + billDetails,
                     "Order Placed",
                     JOptionPane.INFORMATION_MESSAGE
             );
@@ -550,6 +554,7 @@ public class MenuFrame extends JFrame {
             );
         }
     }
+
 
     /**
      * Cancels a customer's own pending order.

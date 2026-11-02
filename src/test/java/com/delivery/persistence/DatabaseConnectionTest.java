@@ -17,7 +17,7 @@ class DatabaseConnectionTest {
 
             assertNotNull(connection);
             assertFalse(connection.isClosed());
-            assertEquals("smart_food_delivery", connection.getCatalog());
+            assertEquals("smart_food_delivery_new", connection.getCatalog());
         }
     }
 }
