@@ -14,7 +14,9 @@ import com.delivery.domain.OrderItem;
 import com.delivery.domain.OrderStatus;
 
 /**
- * Handles persistence operations for customer orders.
+ * Handles persistence operations for customer orders,
+ * including delivery costs, dynamic pricing, driver
+ * assignments, cancellation, and status transitions.
  */
 public class OrderRepository {
 
@@ -46,8 +48,7 @@ public class OrderRepository {
                 deliveryZone.trim(),
                 deliveryAddress.trim(),
                 null,
-                null
-        );
+                null);
     }
 
     /**
@@ -71,16 +72,48 @@ public class OrderRepository {
         validateOrderInformation(
                 order, deliveryZone, deliveryAddress);
 
-        if (distanceKm == null
-                || distanceKm.signum() < 0) {
-            throw new IllegalArgumentException(
-                    "Delivery distance cannot be negative or null");
-        }
+        validateDeliveryPricing(distanceKm, deliveryFee);
 
-        if (deliveryFee == null
-                || deliveryFee.signum() < 0) {
+        return insertOrder(
+                order,
+                deliveryZone.trim(),
+                deliveryAddress.trim(),
+                distanceKm,
+                deliveryFee);
+    }
+
+    /**
+     * Saves an order with dynamically adjusted food pricing
+     * and distance-based delivery fees.
+     *
+     * @param order the order to save
+     * @param deliveryZone the delivery zone
+     * @param deliveryAddress the delivery address
+     * @param distanceKm the delivery distance in kilometers
+     * @param deliveryFee the calculated delivery fee
+     * @param adjustedFoodTotal food subtotal after the
+     *        selected pricing strategy
+     * @return generated order ID
+     * @throws SQLException if database access fails
+     * @throws IllegalArgumentException if pricing is invalid
+     */
+    public int saveOrder(
+            Order order,
+            String deliveryZone,
+            String deliveryAddress,
+            BigDecimal distanceKm,
+            BigDecimal deliveryFee,
+            BigDecimal adjustedFoodTotal) throws SQLException {
+
+        validateOrderInformation(
+                order, deliveryZone, deliveryAddress);
+
+        validateDeliveryPricing(distanceKm, deliveryFee);
+
+        if (adjustedFoodTotal == null
+                || adjustedFoodTotal.signum() < 0) {
             throw new IllegalArgumentException(
-                    "Delivery fee cannot be negative or null");
+                    "Adjusted food total must be non-negative");
         }
 
         return insertOrder(
@@ -88,8 +121,8 @@ public class OrderRepository {
                 deliveryZone.trim(),
                 deliveryAddress.trim(),
                 distanceKm,
-                deliveryFee
-        );
+                deliveryFee,
+                adjustedFoodTotal);
     }
 
     /**
@@ -123,7 +156,30 @@ public class OrderRepository {
     }
 
     /**
-     * Inserts an order and its items in one transaction.
+     * Validates distance and delivery fee amounts.
+     *
+     * @param distanceKm delivery distance
+     * @param deliveryFee delivery charge
+     */
+    private void validateDeliveryPricing(
+            BigDecimal distanceKm,
+            BigDecimal deliveryFee) {
+
+        if (distanceKm == null
+                || distanceKm.signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Delivery distance cannot be negative or null");
+        }
+
+        if (deliveryFee == null
+                || deliveryFee.signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Delivery fee cannot be negative or null");
+        }
+    }
+
+    /**
+     * Inserts an order using legacy pricing.
      *
      * @param order the order
      * @param deliveryZone the delivery zone
@@ -139,6 +195,35 @@ public class OrderRepository {
             String deliveryAddress,
             BigDecimal distanceKm,
             BigDecimal deliveryFee) throws SQLException {
+
+        return insertOrder(
+                order,
+                deliveryZone,
+                deliveryAddress,
+                distanceKm,
+                deliveryFee,
+                null);
+    }
+
+    /**
+     * Inserts an order and its items in one database transaction.
+     *
+     * @param order the order
+     * @param deliveryZone the delivery zone
+     * @param deliveryAddress the delivery address
+     * @param distanceKm optional delivery distance
+     * @param deliveryFee optional delivery fee
+     * @param adjustedFoodTotal optional adjusted food subtotal
+     * @return generated order ID
+     * @throws SQLException if saving fails
+     */
+    private int insertOrder(
+            Order order,
+            String deliveryZone,
+            String deliveryAddress,
+            BigDecimal distanceKm,
+            BigDecimal deliveryFee,
+            BigDecimal adjustedFoodTotal) throws SQLException {
 
         boolean hasDeliveryPricing =
                 distanceKm != null && deliveryFee != null;
@@ -165,14 +250,20 @@ public class OrderRepository {
                 + "(order_id, menu_item_id, quantity, unit_price) "
                 + "VALUES (?, ?, ?, ?)";
 
-        BigDecimal foodTotal = BigDecimal.valueOf(
-                order.getTotal()
-        ).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal foodTotal =
+                BigDecimal.valueOf(order.getTotal())
+                        .setScale(2, RoundingMode.HALF_UP);
 
-        BigDecimal finalTotal = foodTotal;
+        BigDecimal pricedFoodTotal =
+                adjustedFoodTotal != null
+                        ? adjustedFoodTotal.setScale(
+                                2, RoundingMode.HALF_UP)
+                        : foodTotal;
+
+        BigDecimal finalTotal = pricedFoodTotal;
 
         if (hasDeliveryPricing) {
-            finalTotal = foodTotal.add(deliveryFee)
+            finalTotal = pricedFoodTotal.add(deliveryFee)
                     .setScale(2, RoundingMode.HALF_UP);
         }
 
