@@ -1,5 +1,7 @@
 package com.delivery.domain;
 
+import java.util.Objects;
+
 /**
  * Provides the driver component of the Smart Food Delivery Management System.
  */
@@ -10,6 +12,18 @@ public class Driver {
     private DriverStatus status;
     private final double distanceKm;
     private final int estimatedArrivalMinutes;
+
+    /** Returns this driver's polymorphic vehicle type.
+     * @return generic for legacy Driver instances */
+    public DriverType getType() { return DriverType.GENERIC; }
+
+    /** Checks whether this driver can serve the requested delivery.
+     * @param requirements delivery distance and item count
+     * @return true for a legacy generic driver */
+    public boolean canServe(DeliveryRequirements requirements) {
+        Objects.requireNonNull(requirements, "Requirements cannot be null");
+        return true;
+    }
 
     /**
      * Creates a driver instance.

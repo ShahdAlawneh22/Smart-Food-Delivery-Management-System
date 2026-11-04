@@ -1,0 +1,87 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+package "Domain" {
+  class Order {
+    - id: int
+    - customerId: int
+    - restaurantId: int
+    - items: List<OrderItem>
+    - status: OrderStatus
+    + getOrderType(): OrderType
+    + getExpressFee(): BigDecimal
+    + getScheduledDeliveryTime(): LocalDateTime
+  }
+  class StandardOrder
+  class ExpressOrder {
+    - expressFee: BigDecimal
+  }
+  class ScheduledOrder {
+    - scheduledDeliveryTime: LocalDateTime
+  }
+  enum OrderType
+  class OrderItem
+  class DeliveryRequirements {
+    - deliveryDistanceKm: BigDecimal
+    - itemCount: int
+  }
+  class Driver {
+    - id: int
+    - name: String
+    - status: DriverStatus
+    + getType(): DriverType
+    + canServe(requirements): boolean
+  }
+  class BicycleDriver {
+    - maximumDeliveryDistanceKm: BigDecimal
+  }
+  class MotorcycleDriver {
+    - maximumDeliveryDistanceKm: BigDecimal
+  }
+  class CarDriver {
+    - maximumOrderItems: int
+  }
+  class ElectricVehicleDriver {
+    - batteryRangeKm: BigDecimal
+  }
+  enum DriverType
+}
+
+package "Service" {
+  interface DriverSelectionStrategy {
+    + selectDriver(drivers, requirements): Optional<Driver>
+  }
+  class NearestDriverStrategy
+  class FastestDriverStrategy
+  class DriverAssignmentService
+  class OrderService
+  interface PricingStrategy
+  class OrderEventPublisher
+  interface OrderObserver
+}
+
+package "Persistence" {
+  class OrderRepository
+  class DriverRepository
+}
+
+Order <|-- StandardOrder
+Order <|-- ExpressOrder
+Order <|-- ScheduledOrder
+Order --> OrderType
+Order "1" *-- "1..*" OrderItem
+Driver <|-- BicycleDriver
+Driver <|-- MotorcycleDriver
+Driver <|-- CarDriver
+Driver <|-- ElectricVehicleDriver
+Driver --> DriverType
+DriverSelectionStrategy <|.. NearestDriverStrategy
+DriverSelectionStrategy <|.. FastestDriverStrategy
+DriverAssignmentService --> DriverRepository
+DriverAssignmentService --> OrderRepository
+DriverAssignmentService --> DriverSelectionStrategy
+DriverSelectionStrategy ..> DeliveryRequirements
+OrderService --> OrderRepository
+OrderService ..> PricingStrategy
+OrderEventPublisher o--> OrderObserver
+@enduml

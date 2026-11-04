@@ -1,6 +1,8 @@
 
 package com.delivery.domain;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -15,6 +17,18 @@ public class Order {
     private final int restaurantId;
     private final List<OrderItem> items;
     private OrderStatus status;
+
+    /** Returns the polymorphic order type; legacy Order instances are standard orders.
+     * @return order type */
+    public OrderType getOrderType() { return OrderType.STANDARD; }
+
+    /** Returns the additional express delivery charge.
+     * @return zero for non-express orders */
+    public BigDecimal getExpressFee() { return BigDecimal.ZERO; }
+
+    /** Returns the scheduled delivery time when present.
+     * @return scheduled time, or null for non-scheduled orders */
+    public LocalDateTime getScheduledDeliveryTime() { return null; }
 
     // Existing constructor
     /**

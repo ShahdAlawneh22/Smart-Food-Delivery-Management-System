@@ -7,6 +7,8 @@ import java.awt.Font;
 import java.awt.GridLayout;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -29,6 +31,10 @@ import javax.swing.SwingConstants;
 import com.delivery.domain.MenuItem;
 import com.delivery.domain.Order;
 import com.delivery.domain.OrderItem;
+import com.delivery.domain.OrderType;
+import com.delivery.domain.StandardOrder;
+import com.delivery.domain.ExpressOrder;
+import com.delivery.domain.ScheduledOrder;
 import com.delivery.domain.Role;
 import com.delivery.domain.User;
 
@@ -53,7 +59,7 @@ import com.delivery.service.PromotionalPricingStrategy;
  * place orders with distance-based delivery costs and
  * dynamic pricing, and cancel eligible pending orders.</p>
  *
- * <p>Supports Sprint 2, Sprint 3, and Sprint 4 features.</p>
+ * <p>Supports Sprint 2 through Sprint 5 customer ordering features.</p>
  */
 public class MenuFrame extends JFrame {
 
@@ -553,8 +559,19 @@ public class MenuFrame extends JFrame {
         JComboBox<String> pricingBox =
                 new JComboBox<>(pricingOptions);
 
+        String[] orderTypeOptions = {
+                "Standard Order",
+                "Express Order (+5.00 delivery fee)",
+                "Scheduled Order"
+        };
+        JComboBox<String> orderTypeBox =
+                new JComboBox<>(orderTypeOptions);
+        JTextField scheduledTimeField = new JTextField(20);
+        scheduledTimeField.setToolTipText(
+                "Use yyyy-MM-ddTHH:mm, for example 2026-12-01T18:30");
+
         JPanel deliveryPanel = new JPanel(
-                new GridLayout(8, 1, 5, 5)
+                new GridLayout(12, 1, 5, 5)
         );
 
         deliveryPanel.add(
@@ -580,8 +597,15 @@ public class MenuFrame extends JFrame {
 
         deliveryPanel.add(distanceField);
 
+        deliveryPanel.add(new JLabel("Order Type:"));
+        deliveryPanel.add(orderTypeBox);
+
+        deliveryPanel.add(new JLabel(
+                "Scheduled Delivery Time (yyyy-MM-ddTHH:mm):"));
+        deliveryPanel.add(scheduledTimeField);
+
         deliveryPanel.add(
-                new JLabel("Pricing Strategy:")
+                new JLabel("Food Pricing Strategy:")
         );
 
         deliveryPanel.add(pricingBox);
@@ -647,11 +671,34 @@ public class MenuFrame extends JFrame {
             String strategyName =
                     (String) pricingBox.getSelectedItem();
 
-            Order order = new Order(
-                    currentUser.getId(),
-                    restaurantId,
-                    new ArrayList<>(cartItems)
-            );
+            List<OrderItem> selectedItems =
+                    new ArrayList<>(cartItems);
+            Order order;
+            OrderType selectedOrderType =
+                    OrderType.values()[orderTypeBox.getSelectedIndex()];
+
+            switch (selectedOrderType) {
+                case STANDARD -> order = new StandardOrder(
+                        currentUser.getId(), restaurantId, selectedItems);
+                case EXPRESS -> order = new ExpressOrder(
+                        currentUser.getId(), restaurantId, selectedItems);
+                case SCHEDULED -> {
+                    LocalDateTime scheduledTime;
+                    try {
+                        scheduledTime = LocalDateTime.parse(
+                                scheduledTimeField.getText().trim());
+                    } catch (DateTimeParseException e) {
+                        throw new IllegalArgumentException(
+                                "Enter scheduled time as yyyy-MM-ddTHH:mm, "
+                                + "for example 2026-12-01T18:30.");
+                    }
+                    order = new ScheduledOrder(
+                            currentUser.getId(), restaurantId,
+                            selectedItems, scheduledTime);
+                }
+                default -> throw new IllegalArgumentException(
+                        "Please select a supported order type.");
+            }
 
             // Original food subtotal
             BigDecimal foodTotal =
@@ -683,12 +730,10 @@ public class MenuFrame extends JFrame {
 
             // Final bill
             BigDecimal finalTotal =
-                    adjustedFoodTotal.add(
-                            deliveryFee
-                    ).setScale(
-                            2,
-                            RoundingMode.HALF_UP
-                    );
+                    adjustedFoodTotal
+                            .add(deliveryFee)
+                            .add(order.getExpressFee())
+                            .setScale(2, RoundingMode.HALF_UP);
 
             BigDecimal pricingAdjustment =
                     adjustedFoodTotal.subtract(
@@ -700,7 +745,13 @@ public class MenuFrame extends JFrame {
 
             // Bill displayed before confirmation
             String billDetails =
-                    "Pricing Strategy: "
+                    "Order Type: "
+                    + order.getOrderType().name()
+                    + (order.getScheduledDeliveryTime() == null
+                            ? ""
+                            : "\nScheduled Delivery: "
+                                    + order.getScheduledDeliveryTime())
+                    + "\n\nPricing Strategy: "
                     + strategyName
 
                     + "\n\nOriginal Food Total: "
@@ -718,6 +769,9 @@ public class MenuFrame extends JFrame {
 
                     + "\nDelivery Fee: "
                     + deliveryFee.toPlainString()
+
+                    + "\nExpress Delivery Fee: "
+                    + order.getExpressFee().toPlainString()
 
                     + "\n---------------------------"
 

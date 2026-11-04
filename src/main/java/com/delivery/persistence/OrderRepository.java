@@ -8,8 +8,12 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
+import java.sql.Types;
 
+import com.delivery.domain.DeliveryRequirements;
 import com.delivery.domain.Order;
+import com.delivery.domain.OrderType;
 import com.delivery.domain.OrderItem;
 import com.delivery.domain.OrderStatus;
 
@@ -153,6 +157,32 @@ public class OrderRepository {
             throw new IllegalArgumentException(
                     "Delivery address cannot be empty");
         }
+
+        if (order.getOrderType() == null
+                || order.getExpressFee() == null
+                || order.getExpressFee().signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Order type and express fee must be valid");
+        }
+
+        if (order.getOrderType() == OrderType.EXPRESS
+                && order.getExpressFee().signum() <= 0) {
+            throw new IllegalArgumentException(
+                    "Express orders must have a positive express fee");
+        }
+
+        if (order.getOrderType() != OrderType.EXPRESS
+                && order.getExpressFee().signum() != 0) {
+            throw new IllegalArgumentException(
+                    "Only express orders may have an express fee");
+        }
+
+        if ((order.getOrderType() == OrderType.SCHEDULED)
+                != (order.getScheduledDeliveryTime() != null)) {
+            throw new IllegalArgumentException(
+                    "Scheduled orders require a delivery time, "
+                    + "and other orders cannot have one");
+        }
     }
 
     /**
@@ -235,14 +265,16 @@ public class OrderRepository {
                     "INSERT INTO orders "
                     + "(customer_id, restaurant_id, status, "
                     + "total_amount, delivery_zone, delivery_address, "
-                    + "delivery_distance_km, delivery_fee) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+                    + "delivery_distance_km, delivery_fee, order_type, "
+                    + "express_fee, scheduled_delivery_time) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         } else {
             orderSql =
                     "INSERT INTO orders "
                     + "(customer_id, restaurant_id, status, "
-                    + "total_amount, delivery_zone, delivery_address) "
-                    + "VALUES (?, ?, ?, ?, ?, ?)";
+                    + "total_amount, delivery_zone, delivery_address, "
+                    + "order_type, express_fee, scheduled_delivery_time) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         }
 
         String itemSql =
@@ -263,9 +295,11 @@ public class OrderRepository {
         BigDecimal finalTotal = pricedFoodTotal;
 
         if (hasDeliveryPricing) {
-            finalTotal = pricedFoodTotal.add(deliveryFee)
-                    .setScale(2, RoundingMode.HALF_UP);
+            finalTotal = finalTotal.add(deliveryFee);
         }
+
+        finalTotal = finalTotal.add(order.getExpressFee())
+                .setScale(2, RoundingMode.HALF_UP);
 
         try (Connection connection =
                 DatabaseConnection.getConnection()) {
@@ -298,12 +332,28 @@ public class OrderRepository {
                     orderStatement.setString(
                             6, deliveryAddress);
 
+                    int typeIndex;
                     if (hasDeliveryPricing) {
-                        orderStatement.setBigDecimal(
-                                7, distanceKm);
+                        orderStatement.setBigDecimal(7, distanceKm);
+                        orderStatement.setBigDecimal(8, deliveryFee);
+                        typeIndex = 9;
+                    } else {
+                        typeIndex = 7;
+                    }
 
-                        orderStatement.setBigDecimal(
-                                8, deliveryFee);
+                    orderStatement.setString(
+                            typeIndex, order.getOrderType().name());
+                    orderStatement.setBigDecimal(
+                            typeIndex + 1, order.getExpressFee());
+
+                    if (order.getScheduledDeliveryTime() == null) {
+                        orderStatement.setNull(
+                                typeIndex + 2, Types.TIMESTAMP);
+                    } else {
+                        orderStatement.setTimestamp(
+                                typeIndex + 2,
+                                Timestamp.valueOf(
+                                        order.getScheduledDeliveryTime()));
                     }
 
                     orderStatement.executeUpdate();
@@ -629,6 +679,43 @@ public class OrderRepository {
                 throw e;
             }
         }
+    }
+
+    /**
+     * Finds the distance and item count needed to select an eligible driver.
+     *
+     * @param orderId order identifier
+     * @return delivery requirements, or null when the order does not exist
+     * @throws SQLException if database access fails
+     */
+    public DeliveryRequirements findDeliveryRequirements(int orderId)
+            throws SQLException {
+
+        if (orderId <= 0) {
+            throw new IllegalArgumentException("Order ID must be positive");
+        }
+
+        String sql = """
+                SELECT COALESCE(o.delivery_distance_km, 0) AS distance_km,
+                       COALESCE(SUM(oi.quantity), 0) AS item_count
+                FROM orders o
+                LEFT JOIN order_items oi ON oi.order_id = o.id
+                WHERE o.id = ?
+                GROUP BY o.id, o.delivery_distance_km
+                """;
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, orderId);
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next()) {
+                    return new DeliveryRequirements(
+                            result.getBigDecimal("distance_km"),
+                            result.getInt("item_count"));
+                }
+            }
+        }
+        return null;
     }
 
     /**

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import com.delivery.domain.DeliveryRequirements;
 import com.delivery.domain.Driver;
 import com.delivery.persistence.DriverRepository;
 import com.delivery.persistence.OrderRepository;
@@ -162,13 +163,20 @@ public class DriverAssignmentService {
 
             }
 
-            Optional<Driver> selected =
-                    strategy.selectDriver(availableDrivers);
+            DeliveryRequirements requirements =
+                    orderRepository.findDeliveryRequirements(orderId);
+
+            Optional<Driver> selected = requirements == null
+                    ? strategy.selectDriver(availableDrivers)
+                    : strategy.selectDriver(
+                            availableDrivers, requirements);
 
             if (selected.isEmpty()
                     || !selected.get().isAvailable()
                     || availableDrivers.stream().noneMatch(
-                            d -> d.getId() == selected.get().getId())) {
+                            d -> d.getId() == selected.get().getId())
+                    || (requirements != null
+                            && !selected.get().canServe(requirements))) {
 
                 throw new IllegalStateException(
                         "No eligible driver selected");
