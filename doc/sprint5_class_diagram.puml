@@ -1,87 +1,440 @@
+
 @startuml
+title Smart Food Delivery Management System
+title Class Diagram - Sprints 1 to 5
+
 skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam backgroundColor white
 
-package "Domain" {
-  class Order {
-    - id: int
-    - customerId: int
-    - restaurantId: int
-    - items: List<OrderItem>
-    - status: OrderStatus
-    + getOrderType(): OrderType
-    + getExpressFee(): BigDecimal
-    + getScheduledDeliveryTime(): LocalDateTime
-  }
-  class StandardOrder
-  class ExpressOrder {
-    - expressFee: BigDecimal
-  }
-  class ScheduledOrder {
-    - scheduledDeliveryTime: LocalDateTime
-  }
-  enum OrderType
-  class OrderItem
-  class DeliveryRequirements {
-    - deliveryDistanceKm: BigDecimal
-    - itemCount: int
-  }
-  class Driver {
-    - id: int
-    - name: String
-    - status: DriverStatus
-    + getType(): DriverType
-    + canServe(requirements): boolean
-  }
-  class BicycleDriver {
-    - maximumDeliveryDistanceKm: BigDecimal
-  }
-  class MotorcycleDriver {
-    - maximumDeliveryDistanceKm: BigDecimal
-  }
-  class CarDriver {
-    - maximumOrderItems: int
-  }
-  class ElectricVehicleDriver {
-    - batteryRangeKm: BigDecimal
-  }
-  enum DriverType
+hide empty members
+
+left to right direction
+
+' ============================================
+' DOMAIN LAYER
+' ============================================
+
+package "Domain Layer" {
+
+    class User {
+        - id: int
+        - username: String
+        - role: Role
+        + getId(): int
+        + getUsername(): String
+        + getRole(): Role
+        + equals(Object): boolean
+        + hashCode(): int
+        + toString(): String
+    }
+
+    enum Role {
+        CUSTOMER
+        MANAGER
+        DRIVER
+    }
+
+    class Restaurant {
+        - id: int
+        - name: String
+        - open: boolean
+    }
+
+    class MenuItem {
+        - id: int
+        - restaurantId: int
+        - name: String
+        - price: double
+        - available: boolean
+        + getId(): int
+        + getRestaurantId(): int
+        + getName(): String
+        + getPrice(): double
+        + isAvailable(): boolean
+    }
+
+    class OrderItem {
+        - menuItem: MenuItem
+        - quantity: int
+        + getMenuItem(): MenuItem
+        + getQuantity(): int
+        + getSubtotal(): double
+    }
+
+    class Order {
+        - id: int
+        - customerId: int
+        - restaurantId: int
+        - items: List<OrderItem>
+        - status: OrderStatus
+        + getTotal(): double
+        + getStatus(): OrderStatus
+        + getOrderType(): OrderType
+        + getExpressFee(): BigDecimal
+        + getScheduledDeliveryTime(): LocalDateTime
+        + canCancel(): boolean
+        + cancel(): void
+    }
+
+    class StandardOrder
+
+    class ExpressOrder {
+        - expressFee: BigDecimal
+    }
+
+    class ScheduledOrder {
+        - scheduledDeliveryTime: LocalDateTime
+    }
+
+    enum OrderType {
+        STANDARD
+        EXPRESS
+        SCHEDULED
+    }
+
+    enum OrderStatus {
+        PENDING
+        CONFIRMED
+        PREPARING
+        READY
+        OUT_FOR_DELIVERY
+        DELIVERED
+        CANCELLED
+    }
+
+    enum PaymentStatus {
+        PENDING
+        PAID
+    }
+
+    class DeliveryRequirements {
+        - deliveryDistanceKm: BigDecimal
+        - itemCount: int
+    }
+
+    class Driver {
+        - id: int
+        - name: String
+        - status: DriverStatus
+        - distanceKm: double
+        - estimatedArrivalMinutes: int
+        + getId(): int
+        + getName(): String
+        + getStatus(): DriverStatus
+        + getType(): DriverType
+        + canServe(requirements): boolean
+    }
+
+    class BicycleDriver {
+        - maximumDeliveryDistanceKm: BigDecimal
+    }
+
+    class MotorcycleDriver {
+        - maximumDeliveryDistanceKm: BigDecimal
+    }
+
+    class CarDriver {
+        - maximumOrderItems: int
+    }
+
+    class ElectricVehicleDriver {
+        - batteryRangeKm: BigDecimal
+    }
+
+    enum DriverStatus {
+        AVAILABLE
+        BUSY
+    }
+
+    enum DriverType {
+        GENERIC
+        BICYCLE
+        MOTORCYCLE
+        CAR
+        ELECTRIC_VEHICLE
+    }
 }
 
-package "Service" {
-  interface DriverSelectionStrategy {
-    + selectDriver(drivers, requirements): Optional<Driver>
-  }
-  class NearestDriverStrategy
-  class FastestDriverStrategy
-  class DriverAssignmentService
-  class OrderService
-  interface PricingStrategy
-  class OrderEventPublisher
-  interface OrderObserver
+' ============================================
+' PERSISTENCE LAYER
+' ============================================
+
+package "Persistence Layer" {
+
+    class DatabaseConnection {
+        + getConnection(): Connection
+    }
+
+    class UserRepository {
+        + authenticate(username, password): User
+        + findEmailByUserId(userId): String
+    }
+
+    class RestaurantRepository {
+        + getAvailableRestaurants(): List<Restaurant>
+    }
+
+    class MenuRepository {
+        + getAvailableMenuItems(restaurantId): List<MenuItem>
+    }
+
+    class OrderRepository {
+        + saveOrder(...): int
+        + cancelOrder(orderId, customerId): boolean
+        + assignDriver(orderId, driverId): boolean
+        + updateOrderStatus(orderId, customerId, status): boolean
+        + findCustomerIdByOrderId(orderId): int
+        + findDeliveryRequirements(orderId): DeliveryRequirements
+    }
+
+    class DriverRepository {
+        + findAvailableDrivers(): List<Driver>
+    }
+
+    class PaymentRepository {
+        + registerCashPayment(orderId, amount): boolean
+        + confirmCashPayment(orderId): boolean
+        + findPaymentStatus(orderId): PaymentStatus
+    }
+
+    class DeliveryPolicy
 }
 
-package "Persistence" {
-  class OrderRepository
-  class DriverRepository
+' ============================================
+' SERVICE LAYER
+' ============================================
+
+package "Service Layer" {
+
+    class LoginService {
+        + login(username, password): User
+    }
+
+    class RestaurantService {
+        + getAvailableRestaurants(): List<Restaurant>
+    }
+
+    class MenuService {
+        + getAvailableMenuItems(restaurantId): List<MenuItem>
+    }
+
+    class OrderService {
+        + createOrder(...): int
+        + cancelOrder(orderId, customerId): boolean
+    }
+
+    class OrderStatusService {
+        + updateOrderStatus(orderId, customerId, status): boolean
+    }
+
+    class DriverAssignmentService {
+        + assignDriver(orderId, strategy): int
+    }
+
+    interface DriverSelectionStrategy {
+        + selectDriver(drivers, requirements): Optional<Driver>
+    }
+
+    class NearestDriverStrategy
+
+    class FastestDriverStrategy
+
+    interface PricingStrategy
+
+    class NormalPricingStrategy
+
+    class PeakHourPricingStrategy
+
+    class ExpressPricingStrategy
+
+    class PromotionalPricingStrategy
+
+    class PricingService
+
+    class DeliveryCostService
+
+    class PaymentService {
+        + registerCashPayment(orderId, amount): boolean
+        + confirmCashPayment(orderId): boolean
+        + getPaymentStatus(orderId): PaymentStatus
+    }
+
+    interface NotificationService {
+        + notifyCustomer(customerId, message): void
+    }
+
+    class ConsoleNotificationService
+
+    interface EmailSender {
+        + sendEmail(to, subject, body): void
+    }
+
+    class SmtpEmailSender
+
+    interface OrderObserver
+
+    class EmailNotificationObserver
+
+    class OrderEventPublisher {
+        + addObserver(observer): void
+        + publishEvent(orderId, customerId, event): void
+    }
+
+    class NotificationConfiguration {
+        + createEmailPublisher(): OrderEventPublisher
+    }
 }
+
+' ============================================
+' PRESENTATION LAYER
+' ============================================
+
+package "Presentation Layer" {
+
+    class LoginFrame <<JFrame>>
+
+    class RestaurantFrame <<JFrame>>
+
+    class MenuFrame <<JFrame>>
+
+    class OrderManagementFrame <<JFrame>>
+}
+
+' ============================================
+' DOMAIN RELATIONSHIPS
+' ============================================
+
+User --> Role
+
+Restaurant "1" -- "0..*" MenuItem
+
+Order --> OrderStatus
+Order --> OrderType
+
+Order "1" *-- "1..*" OrderItem
+OrderItem --> MenuItem
+
+User "1" -- "0..*" Order : places
+Restaurant "1" -- "0..*" Order : receives
 
 Order <|-- StandardOrder
 Order <|-- ExpressOrder
 Order <|-- ScheduledOrder
-Order --> OrderType
-Order "1" *-- "1..*" OrderItem
+
+Driver --> DriverStatus
+Driver --> DriverType
+
 Driver <|-- BicycleDriver
 Driver <|-- MotorcycleDriver
 Driver <|-- CarDriver
 Driver <|-- ElectricVehicleDriver
-Driver --> DriverType
-DriverSelectionStrategy <|.. NearestDriverStrategy
-DriverSelectionStrategy <|.. FastestDriverStrategy
+
+Order "0..*" --> "0..1" Driver : assigned driver
+
+Driver ..> DeliveryRequirements : eligibility
+
+' ============================================
+' REPOSITORY RELATIONSHIPS
+' ============================================
+
+UserRepository ..> User
+RestaurantRepository ..> Restaurant
+MenuRepository ..> MenuItem
+
+OrderRepository ..> Order
+OrderRepository ..> OrderItem
+OrderRepository ..> DeliveryRequirements
+
+DriverRepository ..> Driver
+PaymentRepository ..> PaymentStatus
+
+UserRepository ..> DatabaseConnection
+RestaurantRepository ..> DatabaseConnection
+MenuRepository ..> DatabaseConnection
+OrderRepository ..> DatabaseConnection
+DriverRepository ..> DatabaseConnection
+PaymentRepository ..> DatabaseConnection
+
+RestaurantRepository ..> DeliveryPolicy
+
+' ============================================
+' SERVICE RELATIONSHIPS
+' ============================================
+
+LoginService --> UserRepository
+
+RestaurantService --> RestaurantRepository
+
+MenuService --> MenuRepository
+
+OrderService --> OrderRepository
+OrderService --> RestaurantRepository
+OrderService --> OrderEventPublisher
+OrderService ..> DeliveryPolicy
+OrderService ..> PricingStrategy
+OrderService ..> DeliveryCostService
+
+OrderStatusService --> OrderRepository
+OrderStatusService --> NotificationService
+OrderStatusService --> OrderEventPublisher
+
 DriverAssignmentService --> DriverRepository
 DriverAssignmentService --> OrderRepository
 DriverAssignmentService --> DriverSelectionStrategy
+
+DriverSelectionStrategy <|.. NearestDriverStrategy
+DriverSelectionStrategy <|.. FastestDriverStrategy
+
 DriverSelectionStrategy ..> DeliveryRequirements
-OrderService --> OrderRepository
-OrderService ..> PricingStrategy
-OrderEventPublisher o--> OrderObserver
+DriverSelectionStrategy ..> Driver
+
+PricingStrategy <|.. NormalPricingStrategy
+PricingStrategy <|.. PeakHourPricingStrategy
+PricingStrategy <|.. ExpressPricingStrategy
+PricingStrategy <|.. PromotionalPricingStrategy
+
+PricingService --> PricingStrategy
+
+PaymentService --> PaymentRepository
+
+NotificationService <|.. ConsoleNotificationService
+
+EmailSender <|.. SmtpEmailSender
+
+OrderObserver <|.. EmailNotificationObserver
+
+OrderEventPublisher o--> "0..*" OrderObserver
+
+EmailNotificationObserver --> UserRepository
+EmailNotificationObserver --> EmailSender
+
+NotificationConfiguration ..> OrderEventPublisher
+NotificationConfiguration ..> EmailNotificationObserver
+NotificationConfiguration ..> SmtpEmailSender
+NotificationConfiguration ..> UserRepository
+
+' ============================================
+' PRESENTATION RELATIONSHIPS
+' ============================================
+
+LoginFrame --> LoginService
+LoginFrame --> RestaurantFrame
+LoginFrame --> OrderManagementFrame
+
+RestaurantFrame --> RestaurantService
+RestaurantFrame --> MenuFrame
+RestaurantFrame --> OrderService
+
+MenuFrame --> MenuService
+MenuFrame --> OrderService
+MenuFrame --> PricingStrategy
+
+OrderManagementFrame --> OrderStatusService
+OrderManagementFrame --> DriverAssignmentService
+OrderManagementFrame --> PaymentService
+OrderManagementFrame --> OrderRepository
+
 @enduml

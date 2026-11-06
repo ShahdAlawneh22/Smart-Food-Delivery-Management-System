@@ -363,6 +363,79 @@ class OrderRepositoryIntegrationTest {
     }
 
     // ==================================================
+    // US2.2 - Reject unavailable menu items at save time
+    // ==================================================
+
+    @Test
+    void testRejectsMenuItemThatBecameUnavailableBeforeSave()
+            throws SQLException {
+
+        String sql =
+                "SELECT m.id, m.restaurant_id, m.name, m.price "
+                + "FROM menu_items m "
+                + "JOIN restaurants r ON r.id = m.restaurant_id "
+                + "WHERE m.is_available = FALSE "
+                + "AND r.is_open = TRUE "
+                + "AND r.delivery_zone IS NOT NULL "
+                + "ORDER BY m.id LIMIT 1";
+
+        MenuItem staleMenuItem;
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            assertTrue(rs.next(),
+                    "Test requires an unavailable item "
+                    + "in an open restaurant");
+
+            staleMenuItem = new MenuItem(
+                    rs.getInt("id"),
+                    rs.getInt("restaurant_id"),
+                    rs.getString("name"),
+                    rs.getDouble("price"),
+                    true
+            );
+        }
+
+        Order order = new Order(
+                1,
+                findCustomerId(),
+                staleMenuItem.getRestaurantId(),
+                List.of(new OrderItem(staleMenuItem, 1))
+        );
+
+        long before = countOrders();
+        int savedOrderId = 0;
+
+        try {
+            savedOrderId = saveTestOrder(order);
+
+            fail("Unavailable menu item must be rejected");
+
+        } catch (SQLException expected) {
+
+            assertTrue(
+                    expected.getMessage().contains("unavailable"),
+                    "Rejection must explain unavailable item"
+            );
+
+            assertEquals(
+                    before,
+                    countOrders(),
+                    "Rejected order must not remain in database"
+            );
+
+        } finally {
+
+            if (savedOrderId > 0) {
+                deleteTestOrder(savedOrderId);
+            }
+        }
+    }
+
+
+    // ==================================================
     // US2.4 - Order Cancellation
     // ==================================================
 

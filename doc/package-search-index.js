@@ -1,1 +1,1 @@
-packageSearchIndex = [{"l":"All Packages","u":"allpackages-index.html"},{"l":"com.delivery.domain"},{"l":"com.delivery.persistence"},{"l":"com.delivery.presentation"},{"l":"com.delivery.service"}];updateSearchResults();
+packageSearchIndex = [{"l":"All Packages","u":"allpackages-index.html"},{"l":"com.delivery"},{"l":"com.delivery.domain"},{"l":"com.delivery.persistence"},{"l":"com.delivery.presentation"},{"l":"com.delivery.service"}];updateSearchResults();

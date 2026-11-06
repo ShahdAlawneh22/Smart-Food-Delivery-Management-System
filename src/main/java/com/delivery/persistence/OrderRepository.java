@@ -301,112 +301,162 @@ public class OrderRepository {
         finalTotal = finalTotal.add(order.getExpressFee())
                 .setScale(2, RoundingMode.HALF_UP);
 
-        try (Connection connection =
-                DatabaseConnection.getConnection()) {
 
-            connection.setAutoCommit(false);
+try (Connection connection =
+        DatabaseConnection.getConnection()) {
 
-            try {
-                int generatedOrderId;
+    connection.setAutoCommit(false);
 
-                try (PreparedStatement orderStatement =
-                        connection.prepareStatement(
-                                orderSql,
-                                Statement.RETURN_GENERATED_KEYS)) {
+    try {
 
-                    orderStatement.setInt(
-                            1, order.getCustomerId());
+        // US2.2 - Verify menu items are still available
+        // before saving the order.
+        String availabilitySql =
+                "SELECT 1 FROM menu_items "
+                + "WHERE id = ? "
+                + "AND restaurant_id = ? "
+                + "AND is_available = TRUE "
+                + "FOR SHARE";
 
-                    orderStatement.setInt(
-                            2, order.getRestaurantId());
+        try (PreparedStatement availabilityStatement =
+                connection.prepareStatement(availabilitySql)) {
 
-                    orderStatement.setString(
-                            3, order.getStatus().name());
+            for (OrderItem item : order.getItems()) {
 
-                    orderStatement.setBigDecimal(
-                            4, finalTotal);
+                availabilityStatement.setInt(
+                        1, item.getMenuItem().getId());
 
-                    orderStatement.setString(
-                            5, deliveryZone);
+                availabilityStatement.setInt(
+                        2, order.getRestaurantId());
 
-                    orderStatement.setString(
-                            6, deliveryAddress);
+                try (ResultSet available =
+                        availabilityStatement.executeQuery()) {
 
-                    int typeIndex;
-                    if (hasDeliveryPricing) {
-                        orderStatement.setBigDecimal(7, distanceKm);
-                        orderStatement.setBigDecimal(8, deliveryFee);
-                        typeIndex = 9;
-                    } else {
-                        typeIndex = 7;
-                    }
-
-                    orderStatement.setString(
-                            typeIndex, order.getOrderType().name());
-                    orderStatement.setBigDecimal(
-                            typeIndex + 1, order.getExpressFee());
-
-                    if (order.getScheduledDeliveryTime() == null) {
-                        orderStatement.setNull(
-                                typeIndex + 2, Types.TIMESTAMP);
-                    } else {
-                        orderStatement.setTimestamp(
-                                typeIndex + 2,
-                                Timestamp.valueOf(
-                                        order.getScheduledDeliveryTime()));
-                    }
-
-                    orderStatement.executeUpdate();
-
-                    try (ResultSet keys =
-                            orderStatement.getGeneratedKeys()) {
-
-                        if (!keys.next()) {
-                            throw new SQLException(
-                                    "Failed to generate order ID");
-                        }
-
-                        generatedOrderId = keys.getInt(1);
+                    if (!available.next()) {
+                        throw new SQLException(
+                                "Menu item is unavailable or "
+                                + "does not belong to this restaurant: "
+                                + item.getMenuItem().getId());
                     }
                 }
-
-                try (PreparedStatement itemStatement =
-                        connection.prepareStatement(itemSql)) {
-
-                    for (OrderItem item : order.getItems()) {
-
-                        itemStatement.setInt(
-                                1, generatedOrderId);
-
-                        itemStatement.setInt(
-                                2, item.getMenuItem().getId());
-
-                        itemStatement.setInt(
-                                3, item.getQuantity());
-
-                        itemStatement.setDouble(
-                                4, item.getMenuItem().getPrice());
-
-                        itemStatement.addBatch();
-                    }
-
-                    itemStatement.executeBatch();
-                }
-
-                connection.commit();
-                return generatedOrderId;
-
-            } catch (SQLException | RuntimeException e) {
-
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackError) {
-                    e.addSuppressed(rollbackError);
-                }
-
-                throw e;
             }
         }
+
+        int generatedOrderId;
+
+        try (PreparedStatement orderStatement =
+                connection.prepareStatement(
+                        orderSql,
+                        Statement.RETURN_GENERATED_KEYS)) {
+
+            orderStatement.setInt(
+                    1, order.getCustomerId());
+
+            orderStatement.setInt(
+                    2, order.getRestaurantId());
+
+            orderStatement.setString(
+                    3, order.getStatus().name());
+
+            orderStatement.setBigDecimal(
+                    4, finalTotal);
+
+            orderStatement.setString(
+                    5, deliveryZone);
+
+            orderStatement.setString(
+                    6, deliveryAddress);
+
+            int typeIndex;
+
+            if (hasDeliveryPricing) {
+
+                orderStatement.setBigDecimal(7, distanceKm);
+
+                orderStatement.setBigDecimal(8, deliveryFee);
+
+                typeIndex = 9;
+
+            } else {
+
+                typeIndex = 7;
+
+            }
+
+            orderStatement.setString(
+                    typeIndex, order.getOrderType().name());
+
+            orderStatement.setBigDecimal(
+                    typeIndex + 1, order.getExpressFee());
+
+            if (order.getScheduledDeliveryTime() == null) {
+
+                orderStatement.setNull(
+                        typeIndex + 2, Types.TIMESTAMP);
+
+            } else {
+
+                orderStatement.setTimestamp(
+                        typeIndex + 2,
+                        Timestamp.valueOf(
+                                order.getScheduledDeliveryTime()));
+
+            }
+
+            orderStatement.executeUpdate();
+
+            try (ResultSet keys =
+                    orderStatement.getGeneratedKeys()) {
+
+                if (!keys.next()) {
+                    throw new SQLException(
+                            "Failed to generate order ID");
+                }
+
+                generatedOrderId = keys.getInt(1);
+            }
+        }
+
+        try (PreparedStatement itemStatement =
+                connection.prepareStatement(itemSql)) {
+
+            for (OrderItem item : order.getItems()) {
+
+                itemStatement.setInt(
+                        1, generatedOrderId);
+
+                itemStatement.setInt(
+                        2, item.getMenuItem().getId());
+
+                itemStatement.setInt(
+                        3, item.getQuantity());
+
+                itemStatement.setDouble(
+                        4, item.getMenuItem().getPrice());
+
+                itemStatement.addBatch();
+            }
+
+            itemStatement.executeBatch();
+        }
+
+        connection.commit();
+
+        return generatedOrderId;
+
+    } catch (SQLException | RuntimeException e) {
+
+        try {
+            connection.rollback();
+
+        } catch (SQLException rollbackError) {
+
+            e.addSuppressed(rollbackError);
+        }
+
+        throw e;
+    }
+}
     }
 
     /**

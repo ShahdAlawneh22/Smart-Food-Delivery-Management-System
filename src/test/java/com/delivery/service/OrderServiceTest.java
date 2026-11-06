@@ -636,4 +636,154 @@ class OrderServiceTest {
 
         verifyNoInteractions(repository);
     }
+    
+
+    // ==========================================
+    // Additional OrderService Validation Tests
+    // ==========================================
+
+    @Test
+    void testDeliveryZoneIsCaseInsensitive() {
+
+        assertDoesNotThrow(
+                () -> service.validateDeliveryPolicy(
+                        createValidOrder(),
+                        "nAbLuS",
+                        ADDRESS,
+                        createValidPolicy()
+                )
+        );
+    }
+
+    @Test
+    void testDeliveryZoneWithSpacesIsAccepted() {
+
+        assertDoesNotThrow(
+                () -> service.validateDeliveryPolicy(
+                        createValidOrder(),
+                        " Nablus ",
+                        ADDRESS,
+                        createValidPolicy()
+                )
+        );
+    }
+
+    @Test
+    void testWhitespaceOnlyDeliveryZoneIsRejected() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.validateDeliveryPolicy(
+                        createValidOrder(),
+                        "   ",
+                        ADDRESS,
+                        createValidPolicy()
+                )
+        );
+    }
+
+    @Test
+    void testNullDeliveryZoneIsRejected() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.validateDeliveryPolicy(
+                        createValidOrder(),
+                        null,
+                        ADDRESS,
+                        createValidPolicy()
+                )
+        );
+    }
+
+    @Test
+    void testNullDeliveryAddressIsRejected() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.validateDeliveryPolicy(
+                        createValidOrder(),
+                        ZONE,
+                        null,
+                        createValidPolicy()
+                )
+        );
+    }
+
+    @Test
+    void testWhitespaceOnlyAddressIsRejected() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.validateDeliveryPolicy(
+                        createValidOrder(),
+                        ZONE,
+                        "   ",
+                        createValidPolicy()
+                )
+        );
+    }
+
+    @Test
+    void testAddressWithoutBuildingIsRejected() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.validateDeliveryPolicy(
+                        createValidOrder(),
+                        ZONE,
+                        "Rafidia Street,",
+                        createValidPolicy()
+                )
+        );
+    }
+
+    @Test
+    void testCreateOrderWithNullZoneIsRejected()
+            throws SQLException {
+
+        Order order = createValidOrder();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.createOrder(
+                        order,
+                        null,
+                        ADDRESS
+                )
+        );
+
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void testCreateOrderWithNullAddressIsRejected()
+            throws SQLException {
+
+        Order order = createValidOrder();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.createOrder(
+                        order,
+                        ZONE,
+                        null
+                )
+        );
+
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void testCancelWithBothInvalidIdsIsRejected()
+            throws SQLException {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.cancelOrder(0, 0)
+        );
+
+        verifyNoInteractions(repository);
+    }
+
 }

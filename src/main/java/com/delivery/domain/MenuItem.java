@@ -48,8 +48,10 @@ public class MenuItem {
             throw new IllegalArgumentException("Menu item name cannot be empty");
         }
 
-        if (price < 0) {
-            throw new IllegalArgumentException("Price cannot be negative");
+        if (!Double.isFinite(price) || price < 0) {
+            throw new IllegalArgumentException(
+                "Price must be a finite non-negative number"
+            );
         }
 
         this.id = id;

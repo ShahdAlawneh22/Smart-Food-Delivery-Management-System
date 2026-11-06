@@ -20,7 +20,9 @@ public class DatabaseConnection {
 
 
     private static final String URL =
-    		"jdbc:postgresql://localhost:5432/smart_food_delivery_new";
+            "jdbc:postgresql://localhost:5432/"
+            + System.getenv().getOrDefault(
+                    "DB_NAME", "smart_food_delivery");
     /**
      * Returns the connection.
      *
