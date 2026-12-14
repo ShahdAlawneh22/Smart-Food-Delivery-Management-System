@@ -5,26 +5,27 @@ import com.delivery.service.EmailSender;
 import com.delivery.service.SmtpEmailSender;
 
 /**
- * Provides the email test launcher component of the Smart Food Delivery Management System.
+ * Provides the email test launcher component of the
+ * Smart Food Delivery Management System.
  */
 public class EmailTestLauncher {
 
     /**
-     * Creates a EmailTestLauncher instance.
+     * Creates an EmailTestLauncher instance.
      */
     public EmailTestLauncher() {
+        // Default constructor retained for compatibility.
     }
-
 
     /**
      * Starts this application or a standalone test launcher.
      *
-     * @param args the args value
+     * @param args the command-line arguments
      */
     public static void main(String[] args) {
 
         // Replace with the university email stored in PostgreSQL
-    	String recipient = "s12240044@stu.najah.edu";
+        String recipient = "s12240044@stu.najah.edu";
 
         EmailSender emailSender = new SmtpEmailSender();
 

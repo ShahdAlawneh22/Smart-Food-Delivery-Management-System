@@ -27,6 +27,7 @@ import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
+import javax.swing.WindowConstants;
 
 import com.delivery.domain.MenuItem;
 import com.delivery.domain.Order;
@@ -168,7 +169,7 @@ public class MenuFrame extends JFrame {
 
         setTitle("Restaurant Menu - Place Order");
         setSize(800, 680);
-        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
         setResizable(false);
 
