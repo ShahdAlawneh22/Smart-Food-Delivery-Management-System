@@ -1,9 +1,15 @@
+
 package com.delivery.persistence;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -17,32 +23,58 @@ class DriverRepositoryIntegrationTest {
 
         DriverRepository repository = new DriverRepository();
 
+        // Read the currently available drivers directly
+        // from the database as the expected result.
+        Set<Integer> expectedDriverIds = new HashSet<>();
+
+        String sql = """
+                SELECT id
+                FROM drivers
+                WHERE status = 'AVAILABLE'
+                """;
+
+        try (Connection connection =
+                     DatabaseConnection.getConnection();
+             PreparedStatement statement =
+                     connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+
+            while (resultSet.next()) {
+                expectedDriverIds.add(resultSet.getInt("id"));
+            }
+        }
+
+        // Execute the repository method under test.
         List<Driver> drivers = repository.findAvailableDrivers();
 
-        // The test data currently contains three available drivers.
-        assertEquals(3, drivers.size());
+        assertNotNull(drivers);
 
-        // Every returned driver must be available.
-        assertTrue(drivers.stream().allMatch(
-                driver -> driver.getStatus() == DriverStatus.AVAILABLE
-        ));
+        // Verify that no duplicate driver IDs are returned.
+        Set<Integer> actualDriverIds = new HashSet<>();
 
-        // The busy driver (Ali, ID = 4) must not be returned.
-        assertFalse(drivers.stream().anyMatch(
-                driver -> driver.getId() == 4
-        ));
+        for (Driver driver : drivers) {
+            assertNotNull(driver);
 
-        // Verify that the expected drivers are returned.
-        assertTrue(drivers.stream().anyMatch(
-                driver -> driver.getName().equals("Ahmad")
-        ));
+            assertTrue(driver.getId() > 0);
 
-        assertTrue(drivers.stream().anyMatch(
-                driver -> driver.getName().equals("Omar")
-        ));
+            assertEquals(
+                    DriverStatus.AVAILABLE,
+                    driver.getStatus()
+            );
 
-        assertTrue(drivers.stream().anyMatch(
-                driver -> driver.getName().equals("Khaled")
-        ));
+            assertTrue(
+                    actualDriverIds.add(driver.getId()),
+                    "Duplicate driver returned: " + driver.getId()
+            );
+        }
+
+        // Verify that the repository returns exactly
+        // the available drivers stored in PostgreSQL.
+        assertEquals(
+                expectedDriverIds,
+                actualDriverIds,
+                "Returned drivers must match the available drivers "
+                + "in the database."
+        );
     }
 }
