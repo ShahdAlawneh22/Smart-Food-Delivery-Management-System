@@ -7,15 +7,18 @@ import java.util.Objects;
 import com.delivery.persistence.UserRepository;
 
 /**
- * Provides the email notification observer component of the Smart Food Delivery Management System.
+ * Provides the email notification observer component
+ * of the Smart Food Delivery Management System.
  */
 public class EmailNotificationObserver implements OrderObserver {
+
+    private static final String ORDER_PREFIX = "Your order #";
 
     private final UserRepository userRepository;
     private final EmailSender emailSender;
 
     /**
-     * Creates a email notification observer instance.
+     * Creates an email notification observer instance.
      *
      * @param userRepository the user repository value
      * @param emailSender the email sender value
@@ -34,6 +37,7 @@ public class EmailNotificationObserver implements OrderObserver {
                 "EmailSender cannot be null"
         );
     }
+
     /**
      * Performs the on order event operation.
      *
@@ -41,7 +45,6 @@ public class EmailNotificationObserver implements OrderObserver {
      * @param customerId the customer id value
      * @param eventType the event type value
      */
-
     @Override
     public void onOrderEvent(
             int orderId,
@@ -71,22 +74,24 @@ public class EmailNotificationObserver implements OrderObserver {
             String subject =
                     "Smart Food Delivery - Order Update";
 
+            String orderReference = ORDER_PREFIX + orderId;
+
             String message = switch (eventType) {
 
                 case "ORDER_PLACED" ->
-                    "Your order #" + orderId
+                    orderReference
                     + " has been placed successfully.";
 
                 case "PENDING" ->
-                    "Your order #" + orderId
+                    orderReference
                     + " is pending confirmation.";
 
                 case "PREPARING" ->
-                    "Your order #" + orderId
+                    orderReference
                     + " is being prepared.";
 
                 case "READY" ->
-                    "Your order #" + orderId
+                    orderReference
                     + " is ready.";
 
                 case "DRIVER_ASSIGNED" ->
@@ -94,19 +99,19 @@ public class EmailNotificationObserver implements OrderObserver {
                     + orderId + ".";
 
                 case "OUT_FOR_DELIVERY" ->
-                    "Your order #" + orderId
+                    orderReference
                     + " is on its way.";
 
                 case "DELIVERED" ->
-                    "Your order #" + orderId
+                    orderReference
                     + " has been delivered.";
 
                 case "CANCELLED" ->
-                    "Your order #" + orderId
+                    orderReference
                     + " has been cancelled.";
 
                 default ->
-                    "Your order #" + orderId
+                    orderReference
                     + " has a new update: " + eventType;
             };
 

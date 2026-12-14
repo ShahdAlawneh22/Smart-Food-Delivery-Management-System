@@ -20,11 +20,12 @@ import com.delivery.service.OrderService;
  */
 public class Main {
 
-    /**
-     * Creates a Main instance.
-     */
-    public Main() {
-    }
+	/**
+	 * Prevents creating instances of the Main class.
+	 */
+	private Main() {
+	    // Utility class: no instances required.
+	}
 
 
     /**
